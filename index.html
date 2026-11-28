@@ -1298,7 +1298,24 @@
             sharedState = normalizeSharedState(parsed.sharedFallback);
           }
           if (parsed.local) {
-            return Object.assign(def, parsed.local);
+            var mergedLocal = Object.assign(def, parsed.local);
+            if (!Array.isArray(mergedLocal.keySteps)) mergedLocal.keySteps = def.keySteps.slice();
+            def.keySteps.forEach(function (defKs) {
+              var hasKs = mergedLocal.keySteps.some(function (k) { return k.id === defKs.id; });
+              if (!hasKs) mergedLocal.keySteps.push(defKs);
+            });
+            if (Array.isArray(mergedLocal.scenarios)) {
+              mergedLocal.scenarios = mergedLocal.scenarios.map(function (sc) {
+                if (!Array.isArray(sc.topChronoIds)) {
+                  var defSc = def.scenarios.find(function (d) { return d.id === sc.id; });
+                  if (defSc && Array.isArray(defSc.topChronoIds)) {
+                    sc.topChronoIds = defSc.topChronoIds.slice();
+                  }
+                }
+                return sc;
+              });
+            }
+            return mergedLocal;
           }
         } catch (e) {}
         return def;
@@ -1592,7 +1609,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-      function showToast(msg) {
+            function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2278,6 +2295,7 @@
           activeSteps.map(function (st) {
             return '<button type="button" class="top-btn" data-action="stamp-mes-step" data-mes-id="' + escapeHtml(selected.id) + '" data-step-label="' + escapeHtml(st.label) + '">+ ' + escapeHtml(st.label) + "</button>";
           }).join("") +
+          '      <button type="button" class="top-btn" style="border-style:dashed;color:#93C5FD;border-color:rgba(59,130,246,0.5);" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">+ Nouveau Top / Filtrer</button>' +
           "    </div>" +
           "  </div>" +
 
@@ -2645,7 +2663,7 @@
 
       function showInventoryModal(masterId, sublotId) {
         var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
-        var sub = mLot && (mLot.sublots || []).find(function (s) { return s.id === sublotId; });
+        var sub = mLot && mLot.sublots.find(function (s) { return s.id === sublotId; });
         if (!sub) return;
         var canEdit = canManageLotsAndSites();
 
@@ -2754,13 +2772,9 @@
         );
       }
 
-      function showMesStepsModal(mesId) {
-        var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
-        if (!mes) return;
-        var chosen = mes.selectedStepIds || localState.keySteps.map(function (k) { return k.id; });
-
-        var list = localState.keySteps.map(function (ks) {
-          var checked = chosen.indexOf(ks.id) !== -1 ? " checked" : "";
+      function renderMesStepsChecklistHtml(chosenIds) {
+        return localState.keySteps.map(function (ks) {
+          var checked = chosenIds.indexOf(ks.id) !== -1 ? " checked" : "";
           return (
             '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;color:var(--text);cursor:pointer;">' +
             '  <input type="checkbox" class="mes-step-chk" value="' + escapeHtml(ks.id) + '"' + checked + ' style="width:auto;margin:0;" />' +
@@ -2768,12 +2782,25 @@
             "</label>"
           );
         }).join("");
+      }
+
+      function showMesStepsModal(mesId) {
+        var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
+        if (!mes) return;
+        var chosen = mes.selectedStepIds || localState.keySteps.map(function (k) { return k.id; });
 
         openModal(
           "Étapes clés du chronomètre pour cette MES",
           '<form id="mes-steps-form" data-mes-id="' + escapeHtml(mesId) + '">' +
-          list +
-          '  <button type="submit" class="btn btn-primary" style="width:100%;margin-top:10px;">Valider la sélection</button>' +
+          '  <div id="mes-steps-checklist" class="sc-steps-box">' +
+          renderMesStepsChecklistHtml(chosen) +
+          "  </div>" +
+          '  <label for="mes-quick-top-input">Nouveau Top rapide au dernier moment</label>' +
+          '  <div style="display:flex;gap:8px;margin-bottom:12px;">' +
+          '    <input type="text" id="mes-quick-top-input" placeholder="Ex: Contrôle saignement..." style="margin-bottom:0;" />' +
+          '    <button type="button" class="btn btn-sm btn-primary" data-action="mes-add-quick-top">Ajouter</button>' +
+          "  </div>" +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">Valider la sélection</button>' +
           "</form>"
         );
       }
@@ -3380,6 +3407,31 @@
             renderApp();
             showToast("Top Chrono : " + stamp);
           }
+          return;
+        }
+
+        if (action === "mes-add-quick-top") {
+          var mqInp = document.getElementById("mes-quick-top-input");
+          var mqLabel = mqInp ? mqInp.value.trim() : "";
+          if (!mqLabel) {
+            showToast("Saisissez un intitulé de Top Chrono");
+            return;
+          }
+          var checkedNow = Array.prototype.map.call(
+            document.querySelectorAll(".mes-step-chk:checked"),
+            function (el) { return el.value; }
+          );
+          var newKsMes = { id: uid("ks"), label: mqLabel };
+          localState.keySteps.push(newKsMes);
+          checkedNow.push(newKsMes.id);
+          persistLocalOnly();
+
+          var chkContainer = document.getElementById("mes-steps-checklist");
+          if (chkContainer) {
+            chkContainer.innerHTML = renderMesStepsChecklistHtml(checkedNow);
+          }
+          mqInp.value = "";
+          showToast("Top Chrono ajouté et coché");
           return;
         }
 
