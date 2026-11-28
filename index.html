@@ -1306,11 +1306,11 @@
             });
             if (Array.isArray(mergedLocal.scenarios)) {
               mergedLocal.scenarios = mergedLocal.scenarios.map(function (sc) {
-                if (!Array.isArray(sc.topChronoIds)) {
-                  var defSc = def.scenarios.find(function (d) { return d.id === sc.id; });
-                  if (defSc && Array.isArray(defSc.topChronoIds)) {
-                    sc.topChronoIds = defSc.topChronoIds.slice();
-                  }
+                var defSc = def.scenarios.find(function (d) { return d.id === sc.id; });
+                if (defSc && Array.isArray(defSc.topChronoIds) && !sc.customTopChronoEdited) {
+                  sc.topChronoIds = defSc.topChronoIds.slice();
+                } else if (!Array.isArray(sc.topChronoIds) && defSc && Array.isArray(defSc.topChronoIds)) {
+                  sc.topChronoIds = defSc.topChronoIds.slice();
                 }
                 return sc;
               });
@@ -2268,7 +2268,11 @@
 
         var elapsed = formatDuration(getMesElapsedMs(selected));
         var chosenStepIds = selected.selectedStepIds || localState.keySteps.map(function (k) { return k.id; });
-        var activeSteps = localState.keySteps.filter(function (k) { return chosenStepIds.indexOf(k.id) !== -1; });
+        var activeSteps = chosenStepIds
+          .map(function (kid) {
+            return localState.keySteps.find(function (k) { return k.id === kid; });
+          })
+          .filter(Boolean);
 
         html +=
           '<div class="card">' +
@@ -2333,7 +2337,11 @@
         if (localState.mesHistory.length === 0) {
           return '<div class="card"><p class="muted" style="margin:0;">Aucune mise en situation archivée.</p></div>';
         }
-        var html = "";
+        var html =
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap;">' +
+          '  <span class="muted">' + localState.mesHistory.length + " mise(s) en situation archivée(s)</span>" +
+          '  <button type="button" class="btn btn-sm btn-danger" data-action="clear-mes-history">Effacer tout l\'historique</button>' +
+          "</div>";
         localState.mesHistory.forEach(function (item) {
           html +=
             '<div class="card">' +
@@ -2342,7 +2350,10 @@
             "      <strong>" + escapeHtml(item.scenarioTitle) + "</strong> (" + escapeHtml(item.duration || "00:00") + ")" +
             '      <div class="muted">' + escapeHtml((item.learners || []).join(", ")) + " • " + escapeHtml(item.archivedAt || "") + "</div>" +
             "    </div>" +
-            '    <button type="button" class="btn btn-sm" data-action="copy-history-item" data-hist-id="' + escapeHtml(item.id) + '">Copier</button>' +
+            '    <div style="display:flex;gap:6px;flex-shrink:0;">' +
+            '      <button type="button" class="btn btn-sm" data-action="copy-history-item" data-hist-id="' + escapeHtml(item.id) + '">Copier</button>' +
+            '      <button type="button" class="btn btn-sm btn-danger" data-action="delete-history-item" data-hist-id="' + escapeHtml(item.id) + '" title="Supprimer cette archive">×</button>' +
+            "    </div>" +
             "  </div>" +
             (item.debrief ? '<p style="margin:8px 0 0;font-size:13px;"><strong>Débriefing :</strong> ' + escapeHtml(item.debrief) + "</p>" : "") +
             "</div>";
@@ -3500,6 +3511,25 @@
           return;
         }
 
+        if (action === "delete-history-item") {
+          var hDelId = target.getAttribute("data-hist-id");
+          localState.mesHistory = localState.mesHistory.filter(function (h) { return h.id !== hDelId; });
+          persistLocalOnly();
+          renderApp();
+          showToast("Archive MES supprimée");
+          return;
+        }
+
+        if (action === "clear-mes-history") {
+          if (!localState.mesHistory.length) return;
+          if (!window.confirm("Effacer définitivement tout l'historique des mises en situation (" + localState.mesHistory.length + ") ?")) return;
+          localState.mesHistory = [];
+          persistLocalOnly();
+          renderApp();
+          showToast("Historique des MES effacé");
+          return;
+        }
+
         if (action === "sc-check-all-tops") {
           var chksAll = document.querySelectorAll(".sc-topchrono-chk");
           for (var ca = 0; ca < chksAll.length; ca++) chksAll[ca].checked = true;
@@ -4024,7 +4054,8 @@
             course: document.getElementById("sc-course").value,
             formats: ["Solo", "Binôme", "Trinôme"],
             context: document.getElementById("sc-context").value.trim(),
-            topChronoIds: checkedTopIds
+            topChronoIds: checkedTopIds,
+            customTopChronoEdited: true
           };
           if (editScId) {
             var idxSc = localState.scenarios.findIndex(function (s) { return s.id === editScId; });
