@@ -2502,10 +2502,12 @@
 
           '<div class="card">' +
           '  <h3 style="margin:0 0 8px;font-size:16px;">Sauvegarde & Export</h3>' +
-          '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
           '    <button type="button" class="btn" data-action="export-json">Exporter sauvegarde JSON</button>' +
           '    <label class="btn" style="margin:0;cursor:pointer;">Importer JSON<input type="file" id="import-json-input" accept="application/json" class="hidden" /></label>' +
+          '    <button type="button" class="btn btn-danger" data-action="reset-local-state" title="Restaurer les paramètres locaux d\'origine sans toucher aux données partagées">Réinitialiser</button>' +
           "  </div>" +
+          '  <p class="muted" style="margin:8px 0 0;font-size:11.5px;">« Réinitialiser » restaure uniquement vos paramètres locaux (scénarios, Top Chrono, rondache, MES locales) sans modifier les données synchronisées de la cellule.</p>' +
           "</div>";
 
         return html;
@@ -3612,6 +3614,17 @@
           a.href = URL.createObjectURL(blob);
           a.download = "sauvegarde-cellule-secourisme-ggd85.json";
           a.click();
+          return;
+        }
+
+        if (action === "reset-local-state") {
+          if (!window.confirm("Réinitialiser vos paramètres locaux (scénarios, Top Chrono, rondache personnalisée, MES locales) à leur état d'origine ?\n\nAucune donnée synchronisée de la cellule (lots, réservations, alertes, sites) ne sera modifiée.")) return;
+          localState = createDefaultLocalData();
+          localState.activeTab = "parametres";
+          persistLocalOnly();
+          setupPwaAssets();
+          renderApp();
+          showToast("Paramètres locaux réinitialisés à l'état d'origine");
           return;
         }
       });
