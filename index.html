@@ -1609,7 +1609,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-      function showToast(msg) {
+            function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2392,9 +2392,10 @@
             : "Mode hors-ligne actif pour <strong>" + escapeHtml(verifiedTrainer ? verifiedTrainer.email : "") + "</strong> • Profil : <strong>" + getRoleLabel(currentRole) + "</strong>.") +
           (syncErrorMessage ? ' <span style="color:#FCA5A5;">(' + escapeHtml(syncErrorMessage) + ")</span>" : "") +
           "  </p>" +
-          '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
           (currentUser
-            ? '<button type="button" class="btn btn-ghost" data-action="logout">Se déconnecter</button>'
+            ? '<button type="button" class="btn btn-primary btn-sm" data-action="open-change-password-modal">Modifier mon mot de passe</button>' +
+              '<button type="button" class="btn btn-ghost" data-action="logout">Se déconnecter</button>'
             : '<button type="button" class="btn btn-success" data-action="exit-offline-mode">Revenir à la connexion en ligne</button>') +
           (verifiedTrainer
             ? '<button type="button" class="btn btn-danger btn-sm" data-action="forget-device">Oublier cet appareil</button>'
@@ -2543,6 +2544,27 @@
         if (root) root.innerHTML = "";
       }
 
+      function showChangePasswordModal() {
+        if (!currentUser || !currentUser.email) {
+          showToast("Connexion en ligne requise pour modifier le mot de passe");
+          return;
+        }
+        openModal(
+          "Modifier mon mot de passe",
+          '<form id="change-password-form">' +
+          '  <div class="muted" style="margin-bottom:10px;">Compte : <strong>' + escapeHtml(currentUser.email) + "</strong></div>" +
+          '  <label for="chg-old-pass">Ancien mot de passe</label>' +
+          '  <input type="password" id="chg-old-pass" required placeholder="••••••••" autocomplete="current-password" />' +
+          '  <label for="chg-new-pass-1">Nouveau mot de passe (6 caractères minimum)</label>' +
+          '  <input type="password" id="chg-new-pass-1" required minlength="6" placeholder="••••••••" autocomplete="new-password" />' +
+          '  <label for="chg-new-pass-2">Confirmer le nouveau mot de passe</label>' +
+          '  <input type="password" id="chg-new-pass-2" required minlength="6" placeholder="••••••••" autocomplete="new-password" />' +
+          '  <div id="chg-pass-error" class="alert-box hidden" style="margin-bottom:10px;"></div>' +
+          '  <button type="submit" id="chg-pass-submit-btn" class="btn btn-primary" style="width:100%;">Enregistrer le nouveau mot de passe</button>' +
+          "</form>"
+        );
+      }
+
       function showUserModal(userId) {
         if (!canManageUsers()) return;
         var u = userId ? (sharedState.users || []).find(function (x) { return x.id === userId; }) : null;
@@ -2684,7 +2706,7 @@
 
       function showInventoryModal(masterId, sublotId) {
         var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
-        var sub = mLot && (mLot.sublots || []).find(function (s) { return s.id === sublotId; });
+        var sub = mLot && mLot.sublots.find(function (s) { return s.id === sublotId; });
         if (!sub) return;
         var canEdit = canManageLotsAndSites();
 
@@ -2934,6 +2956,11 @@
         }
 
         /* Gestion utilisateurs (Administrateur uniquement) */
+        if (action === "open-change-password-modal") {
+          showChangePasswordModal();
+          return;
+        }
+
         if (action === "open-user-modal") {
           if (!canManageUsers()) return;
           showUserModal(target.getAttribute("data-user-id"));
@@ -3771,6 +3798,82 @@
           offlineBypass = false;
           try { localStorage.removeItem(OFFLINE_MODE_KEY); } catch (err) {}
           await pullAndSubscribeSupabase();
+          return;
+        }
+
+        if (form.id === "change-password-form") {
+          var oldPass = document.getElementById("chg-old-pass").value;
+          var newPass1 = document.getElementById("chg-new-pass-1").value;
+          var newPass2 = document.getElementById("chg-new-pass-2").value;
+          var chgErr = document.getElementById("chg-pass-error");
+          var chgBtn = document.getElementById("chg-pass-submit-btn");
+
+          chgErr.classList.add("hidden");
+          chgErr.textContent = "";
+
+          if (!currentUser || !currentUser.email || (!supabaseClient && !initSupabaseClient())) {
+            chgErr.textContent = "Connexion en ligne requise pour effectuer cette opération.";
+            chgErr.classList.remove("hidden");
+            return;
+          }
+          if (newPass1 !== newPass2) {
+            chgErr.textContent = "La confirmation du nouveau mot de passe ne correspond pas.";
+            chgErr.classList.remove("hidden");
+            return;
+          }
+          if (oldPass === newPass1) {
+            chgErr.textContent = "Le nouveau mot de passe doit être différent de l'ancien.";
+            chgErr.classList.remove("hidden");
+            return;
+          }
+
+          if (chgBtn) {
+            chgBtn.disabled = true;
+            chgBtn.textContent = "Vérification en cours...";
+          }
+
+          try {
+            var verifyRes = await supabaseClient.auth.signInWithPassword({
+              email: currentUser.email,
+              password: oldPass
+            });
+            if (verifyRes.error) {
+              chgErr.textContent = "Ancien mot de passe incorrect.";
+              chgErr.classList.remove("hidden");
+              if (chgBtn) {
+                chgBtn.disabled = false;
+                chgBtn.textContent = "Enregistrer le nouveau mot de passe";
+              }
+              return;
+            }
+
+            var updatePassRes = await supabaseClient.auth.updateUser({
+              password: newPass1
+            });
+            if (updatePassRes.error) {
+              chgErr.textContent = "Impossible de mettre à jour le mot de passe : " + updatePassRes.error.message;
+              chgErr.classList.remove("hidden");
+              if (chgBtn) {
+                chgBtn.disabled = false;
+                chgBtn.textContent = "Enregistrer le nouveau mot de passe";
+              }
+              return;
+            }
+
+            if (updatePassRes.data && updatePassRes.data.user) {
+              currentUser = updatePassRes.data.user;
+              saveVerifiedTrainer(currentUser);
+            }
+            closeModal();
+            showToast("Mot de passe modifié avec succès");
+          } catch (err) {
+            chgErr.textContent = "Erreur réseau : " + (err.message || "opération impossible");
+            chgErr.classList.remove("hidden");
+            if (chgBtn) {
+              chgBtn.disabled = false;
+              chgBtn.textContent = "Enregistrer le nouveau mot de passe";
+            }
+          }
           return;
         }
 
