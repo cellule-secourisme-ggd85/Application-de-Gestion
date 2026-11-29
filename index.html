@@ -1609,7 +1609,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-            function showToast(msg) {
+      function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -1658,11 +1658,19 @@
                 { src: pngUrl, sizes: "512x512", type: "image/png" }
               ]
             };
-            var mBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
             var mEl = document.getElementById("dynamic-manifest");
-            if (mEl) mEl.href = URL.createObjectURL(mBlob);
+            if (mEl) {
+              mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+            }
           };
           img.src = url;
+        } catch (e) {}
+      }
+
+      function registerOfflineServiceWorker() {
+        if (!("serviceWorker" in navigator)) return;
+        try {
+          navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {});
         } catch (e) {}
       }
 
@@ -2676,7 +2684,7 @@
 
       function showInventoryModal(masterId, sublotId) {
         var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
-        var sub = mLot && mLot.sublots.find(function (s) { return s.id === sublotId; });
+        var sub = mLot && (mLot.sublots || []).find(function (s) { return s.id === sublotId; });
         if (!sub) return;
         var canEdit = canManageLotsAndSites();
 
@@ -4105,10 +4113,16 @@
          ===================================================================== */
       async function bootstrap() {
         setupPwaAssets();
-        if (initSupabaseClient()) {
+        registerOfflineServiceWorker();
+        if (navigator.onLine !== false && initSupabaseClient()) {
           try {
-            var sessRes = await supabaseClient.auth.getSession();
-            if (sessRes.data && sessRes.data.session && sessRes.data.session.user) {
+            var sessRes = await Promise.race([
+              supabaseClient.auth.getSession(),
+              new Promise(function (_, reject) {
+                setTimeout(function () { reject(new Error("timeout")); }, 3500);
+              })
+            ]);
+            if (sessRes && sessRes.data && sessRes.data.session && sessRes.data.session.user) {
               currentUser = sessRes.data.session.user;
               saveVerifiedTrainer(currentUser);
               await pullAndSubscribeSupabase();
