@@ -3791,14 +3791,12 @@
               "BILAN MES ARCHIVÉE — CELLULE SECOURISME GGD85",
               "Scénario : " + hItem.scenarioTitle + " (" + (hItem.duration || "00:00") + ")",
               "Apprenant(s) : " + ((hItem.learners || []).join(", ") || "N/C") + " • " + (hItem.archivedAt || ""),
-              "Tops Chronos & Actions réalisées :
-" + (hItem.actions || "-"),
+              "Tops Chronos & Actions réalisées :\n" + (hItem.actions || "-"),
               "Observations : " + (hItem.observations || "-"),
               "Points positifs : " + (hItem.positives || "-"),
               "Points à reprendre : " + (hItem.improvements || "-"),
               "Synthèse de débriefing : " + (hItem.debrief || "-")
-            ].join("
-");
+            ].join("\n");
             navigator.clipboard.writeText(hTxt);
             showToast("Archive complète copiée");
           }
