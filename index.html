@@ -1630,7 +1630,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-            function showToast(msg) {
+      function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2973,57 +2973,57 @@
           return (
             '<div class="mes-block">' +
             '  <div class="mes-head">' +
-            '    <span class="badge">' + escapeHtml(item.format || "MES") + "</span> " +
-            '    <strong>MES #' + (idx + 1) + " — " + escapeHtml(item.scenarioTitle) + "</strong>" +
-            '    <span class="meta">Durée : ' + escapeHtml(item.duration || "00:00") + " • Date : " + escapeHtml(item.archivedAt || "") + "</span>" +
-            "  </div>" +
-            '  <div class="learners">Apprenant(s) : <strong>' + escapeHtml(learnersText) + "</strong></div>" +
-            (item.scenarioContext ? '<div class="row"><div class="lbl">Contexte</div><div class="val muted">' + escapeHtml(item.scenarioContext) + "</div></div>" : "") +
-            '<div class="row"><div class="lbl">Tops Chronos & Actions réalisées</div><div class="val">' + escapeHtml(item.actions || "—") + "</div></div>" +
-            '<div class="row"><div class="lbl">Observations du formateur</div><div class="val">' + escapeHtml(item.observations || "—") + "</div></div>" +
+            '    <span class="badge">' + escapeHtml(item.format || "MES") + '</span> ' +
+            '    <strong>MES #' + (idx + 1) + ' — ' + escapeHtml(item.scenarioTitle) + '</strong>' +
+            '    <span class="meta">Durée : ' + escapeHtml(item.duration || "00:00") + ' • Date : ' + escapeHtml(item.archivedAt || "") + '</span>' +
+            '  </div>' +
+            '  <div class="learners">Apprenant(s) : <strong>' + escapeHtml(learnersText) + '</strong></div>' +
+            (item.scenarioContext ? '<div class="row"><div class="lbl">Contexte</div><div class="val muted">' + escapeHtml(item.scenarioContext) + '</div></div>' : '') +
+            '<div class="row"><div class="lbl">Tops Chronos & Actions réalisées</div><div class="val">' + escapeHtml(item.actions || "—") + '</div></div>' +
+            '<div class="row"><div class="lbl">Observations du formateur</div><div class="val">' + escapeHtml(item.observations || "—") + '</div></div>' +
             '<div class="two-cols">' +
-            '  <div class="row"><div class="lbl pos">Points positifs</div><div class="val">' + escapeHtml(item.positives || "—") + "</div></div>" +
-            '  <div class="row"><div class="lbl imp">Points à reprendre</div><div class="val">' + escapeHtml(item.improvements || "—") + "</div></div>" +
-            "</div>" +
-            '<div class="row"><div class="lbl">Synthèse de débriefing</div><div class="val">' + escapeHtml(item.debrief || "—") + "</div></div>" +
-            "</div>"
+            '  <div class="row"><div class="lbl pos">Points positifs</div><div class="val">' + escapeHtml(item.positives || "—") + '</div></div>' +
+            '  <div class="row"><div class="lbl imp">Points à reprendre</div><div class="val">' + escapeHtml(item.improvements || "—") + '</div></div>' +
+            '</div>' +
+            '<div class="row"><div class="lbl">Synthèse de débriefing</div><div class="val">' + escapeHtml(item.debrief || "—") + '</div></div>' +
+            '</div>'
           );
         }).join("");
 
         var docHtml = [
-          "<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" />",
-          "<title>" + escapeHtml(sessionTitle) + "</title>",
-          "<style>",
-          "  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 22px; font-size: 12.5px; line-height: 1.45; }",
-          "  .doc-header { border-bottom: 2px solid #0B1E3D; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }",
-          "  .kicker { font-size: 10px; font-weight: 800; color: #1E3A8A; text-transform: uppercase; letter-spacing: 0.06em; }",
-          "  h1 { margin: 3px 0 0; font-size: 18px; color: #0B1E3D; }",
-          "  .sub { font-size: 11px; color: #475569; }",
-          "  .mes-block { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; page-break-inside: avoid; }",
-          "  .mes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 6px; font-size: 14px; }",
-          "  .badge { background: #dbeafe; color: #1e3a8a; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }",
-          "  .meta { margin-left: auto; font-size: 11px; color: #475569; }",
-          "  .learners { font-size: 12px; margin-bottom: 8px; color: #1e293b; }",
-          "  .row { margin-bottom: 7px; }",
-          "  .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #1e3a8a; margin-bottom: 2px; }",
-          "  .lbl.pos { color: #15803d; }",
-          "  .lbl.imp { color: #b91c1c; }",
-          "  .val { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 6px 8px; }",
-          "  .val.muted { color: #475569; }",
-          "  .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }",
-          "  @media print { body { margin: 12mm; } .no-print { display: none; } }",
-          "</style></head><body>",
+          '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" />',
+          '<title>' + escapeHtml(sessionTitle) + '</title>',
+          '<style>',
+          '  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 22px; font-size: 12.5px; line-height: 1.45; }',
+          '  .doc-header { border-bottom: 2px solid #0B1E3D; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }',
+          '  .kicker { font-size: 10px; font-weight: 800; color: #1E3A8A; text-transform: uppercase; letter-spacing: 0.06em; }',
+          '  h1 { margin: 3px 0 0; font-size: 18px; color: #0B1E3D; }',
+          '  .sub { font-size: 11px; color: #475569; }',
+          '  .mes-block { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; page-break-inside: avoid; }',
+          '  .mes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 6px; font-size: 14px; }',
+          '  .badge { background: #dbeafe; color: #1e3a8a; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }',
+          '  .meta { margin-left: auto; font-size: 11px; color: #475569; }',
+          '  .learners { font-size: 12px; margin-bottom: 8px; color: #1e293b; }',
+          '  .row { margin-bottom: 7px; }',
+          '  .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #1e3a8a; margin-bottom: 2px; }',
+          '  .lbl.pos { color: #15803d; }',
+          '  .lbl.imp { color: #b91c1c; }',
+          '  .val { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 6px 8px; }',
+          '  .val.muted { color: #475569; }',
+          '  .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }',
+          '  @media print { body { margin: 12mm; } .no-print { display: none; } }',
+          '</style></head><body>',
           '<div class="no-print" style="background:#0B1E3D;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">',
-          "  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d'impression.</span>",
+          '  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d\'impression.</span>',
           '  <button onclick="window.print()" style="background:#22C55E;color:#052e16;border:none;padding:7px 14px;border-radius:6px;font-weight:800;cursor:pointer;">Imprimer / Enregistrer PDF</button>',
-          "</div>",
+          '</div>',
           '<div class="doc-header">',
-          '  <div><div class="kicker">Gendarmerie Nationale • Cellule Secourisme GGD85</div><h1>' + escapeHtml(sessionTitle) + "</h1></div>",
-          '  <div class="sub">' + selectedItems.length + " mise(s) en situation • Généré le " + new Date().toLocaleDateString("fr-FR") + "</div>",
-          "</div>",
+          '  <div><div class="kicker">Gendarmerie Nationale • Cellule Secourisme GGD85</div><h1>' + escapeHtml(sessionTitle) + '</h1></div>',
+          '  <div class="sub">' + selectedItems.length + ' mise(s) en situation • Généré le ' + new Date().toLocaleDateString("fr-FR") + '</div>',
+          '</div>',
           cardsHtml,
-          "<script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };<\/script>",
-          "</body></html>"
+          '<script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };<' + '/script>',
+          '</body></html>'
         ].join("");
 
         win.document.open();
