@@ -625,6 +625,64 @@
       cursor: pointer;
     }
     .top-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .stamped-tops-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.25);
+    }
+    .stamped-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-light);
+      color: #E2E8F0;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .stamped-pill-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+    .stamped-pill-btn:hover { color: var(--gold); }
+    .stamped-pill-del {
+      background: none;
+      border: none;
+      color: #FCA5A5;
+      font-weight: 900;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .stamped-pill-del:hover { color: #FFFFFF; }
+    .target-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93C5FD;
+    }
+    .target-badge.reached {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: #F59E0B;
+      color: #FCD34D;
+    }
 
     /* Forms */
     label {
@@ -1088,8 +1146,11 @@
           session: {
             courseType: "PSC",
             trinomeEnabled: false,
+            balanceOddGroups: true,
             learners: []
           },
+          scenarioFilterCourse: "ALL",
+          scenarioSearchQuery: "",
           scenarios: [
             { id: "sc1", title: "Arrêt cardiaque sur voie publique", course: "PSC", formats: ["Solo", "Binôme"], context: "Victime inconsciente qui ne respire pas devant un commerce. Témoin présent et DAE à proximité.", topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"] },
             { id: "sc2", title: "Obstruction totale des voies aériennes (adulte)", course: "PSC", formats: ["Solo", "Binôme"], context: "Collègue en pause déjeuner qui porte les mains à sa gorge, aucun son ne sort.", topChronoIds: ["ks1", "ks9", "ks3", "ks5", "ks8"] },
@@ -1620,6 +1681,26 @@
         return "En attente";
       }
 
+      function parseStampedActions(actionsText) {
+        if (!actionsText) return [];
+        return String(actionsText)
+          .split(/\r?\n/)
+          .map(function (line, idx) {
+            var trimmed = line.trim();
+            if (!trimmed) return null;
+            var m = trimmed.match(/^\[(\d{1,3}:\d{2})\]\s*(.+)$/);
+            if (m) {
+              return { index: idx, raw: trimmed, time: m[1], label: m[2] };
+            }
+            return { index: idx, raw: trimmed, time: "", label: trimmed };
+          })
+          .filter(Boolean);
+      }
+
+      function rebuildActionsText(lines) {
+        return (lines || []).map(function (l) { return String(l || "").trim(); }).filter(Boolean).join("\n");
+      }
+
       function getScenarioAllowedGroupSizes(sc) {
         if (!sc) return [1, 2, 3];
         if (Array.isArray(sc.allowedGroupSizes) && sc.allowedGroupSizes.length > 0) {
@@ -1659,7 +1740,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-      function showToast(msg) {
+            function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -1750,7 +1831,15 @@
           var id = displays[i].getAttribute("data-mes-timer");
           var mes = localState.activeMesList.find(function (m) { return m.id === id; });
           if (mes) {
-            displays[i].textContent = formatDuration(getMesElapsedMs(mes));
+            var elapsedNow = getMesElapsedMs(mes);
+            displays[i].textContent = formatDuration(elapsedNow);
+            var tMin = parseInt(mes.targetMinutes, 10);
+            var tBadge = document.querySelector('[data-target-badge="' + id + '"]');
+            if (tBadge && tMin > 0) {
+              var reached = elapsedNow >= tMin * 60000;
+              tBadge.className = "target-badge" + (reached ? " reached" : "");
+              tBadge.textContent = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
+            }
           }
         }
       }, 250);
@@ -2250,11 +2339,15 @@
           '<div class="card">' +
           '  <h3 style="margin:0 0 10px;font-size:16px;">1. Paramètres de la session</h3>' +
           '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">' +
-          '    <button type="button" class="chip' + (sess.courseType === "PSC" ? " active" : "") + '" data-action="set-course-type" data-course="PSC">PSC (Solo par défaut)</button>' +
-          '    <button type="button" class="chip' + (sess.courseType === "STGN1" ? " active" : "") + '" data-action="set-course-type" data-course="STGN1">STGN1 (Binôme par défaut)</button>' +
-          (isStgn1
-            ? '<button type="button" class="chip' + (sess.trinomeEnabled ? " active" : "") + '" data-action="toggle-trinome">Option Trinôme : ' + (sess.trinomeEnabled ? "ACTIVÉE" : "Désactivée") + "</button>"
-            : "") +
+          '    <button type="button" class="chip' + (sess.courseType === "PSC" ? " active" : "") + '" data-action="set-course-type" data-course="PSC">PSC</button>' +
+          '    <button type="button" class="chip' + (sess.courseType === "PSE" ? " active" : "") + '" data-action="set-course-type" data-course="PSE">PSE</button>' +
+          '    <button type="button" class="chip' + (sess.courseType === "STGN1" ? " active" : "") + '" data-action="set-course-type" data-course="STGN1">STGN1</button>' +
+          '    <button type="button" class="chip' + (sess.courseType === "SST" ? " active" : "") + '" data-action="set-course-type" data-course="SST">SST</button>' +
+          '<button type="button" class="chip' + (sess.trinomeEnabled ? " active" : "") + '" data-action="toggle-trinome">Option Trinôme : ' + (sess.trinomeEnabled ? "ACTIVÉE" : "Désactivée") + "</button>" +
+          '<label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 0 4px;color:var(--text);font-size:12.5px;cursor:pointer;">' +
+          '  <input type="checkbox" data-action="toggle-balance-odd"' + (sess.balanceOddGroups !== false ? " checked" : "") + ' style="width:auto;margin:0;" />' +
+          "  <span>Équilibrer automatiquement les groupes si effectif impair</span>" +
+          "</label>" +
           "  </div>" +
           '  <label for="learner-input">Ajouter des apprenants (un nom ou plusieurs séparés par virgule / retour à la ligne)</label>' +
           '  <div style="display:flex;gap:8px;margin-bottom:10px;">' +
@@ -2341,7 +2434,10 @@
           '      <strong style="font-size:16px;">' + escapeHtml(selected.scenarioTitle) + "</strong>" +
           '      <div class="muted" style="margin-top:3px;">Apprenant(s) : <strong>' + escapeHtml((selected.learners || []).join(", ") || "Non attribué") + "</strong></div>" +
           "    </div>" +
-          '    <button type="button" class="btn btn-sm btn-ghost" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">Étapes chrono</button>' +
+          '    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
+          '      <button type="button" class="btn btn-sm btn-primary" data-action="rotate-mes-team" data-mes-id="' + escapeHtml(selected.id) + '">Rotation équipe</button>' +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">Étapes chrono</button>' +
+          "    </div>" +
           "  </div>" +
           '  <div class="muted" style="background:var(--bg-input);padding:9px;border-radius:8px;margin-bottom:10px;">' + escapeHtml(selected.scenarioContext || "") + "</div>" +
           (selected.scenarioEquipment
@@ -2366,6 +2462,27 @@
           }).join("") +
           '      <button type="button" class="top-btn" style="border-style:dashed;color:#93C5FD;border-color:rgba(59,130,246,0.5);" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">+ Nouveau Top / Filtrer</button>' +
           "    </div>" +
+          (function () {
+            var tMin = parseInt(selected.targetMinutes, 10);
+            if (!(tMin > 0)) return "";
+            var reached = getMesElapsedMs(selected) >= tMin * 60000;
+            var txtBadge = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
+            return '<div><span class="target-badge' + (reached ? " reached" : "") + '" data-target-badge="' + escapeHtml(selected.id) + '">' + escapeHtml(txtBadge) + "</span></div>";
+          })() +
+          (function () {
+            var stamped = parseStampedActions(selected.actions);
+            if (!stamped.length) return "";
+            return '<div class="stamped-tops-bar">' +
+              stamped.map(function (sp) {
+                var pillLabel = sp.time ? ("[" + sp.time + "] " + sp.label) : sp.label;
+                return '<span class="stamped-pill">' +
+                  '<span>' + escapeHtml(pillLabel) + '</span>' +
+                  '<button type="button" class="stamped-pill-btn" data-action="edit-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-line-idx="' + sp.index + '" title="Modifier ce Top">✎</button>' +
+                  '<button type="button" class="stamped-pill-del" data-action="delete-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-line-idx="' + sp.index + '" title="Supprimer ce Top">×</button>' +
+                  '</span>';
+              }).join("") +
+              '</div>';
+          })() +
           "  </div>" +
 
           '  <label>Observations du formateur</label>' +
@@ -2526,12 +2643,33 @@
           "</div>" +
 
           '<div class="card">' +
-          '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+          '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">' +
           '    <h3 style="margin:0;font-size:16px;">Mes scénarios MES (' + localState.scenarios.length + ")</h3>" +
           '    <button type="button" class="btn btn-sm btn-primary" data-action="open-scenario-modal">+ Nouveau scénario</button>' +
-          "  </div>";
+          "  </div>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
+          ["ALL", "PSC", "PSE", "STGN1", "SST"].map(function (fil) {
+            var fLabel = fil === "ALL" ? "Toutes filières" : fil;
+            var fAct = (localState.scenarioFilterCourse || "ALL") === fil ? " active" : "";
+            return '<button type="button" class="chip' + fAct + '" data-action="filter-scenario-course" data-course="' + fil + '">' + fLabel + "</button>";
+          }).join("") +
+          "  </div>" +
+          '  <input type="text" id="scenario-search-input" value="' + escapeHtml(localState.scenarioSearchQuery || "") + '" placeholder="Rechercher un scénario par mot-clé (titre, contexte, matériel, plastron)..." style="margin-bottom:10px;" />';
 
-        localState.scenarios.forEach(function (sc) {
+        var fCourse = localState.scenarioFilterCourse || "ALL";
+        var qSearch = String(localState.scenarioSearchQuery || "").trim().toLowerCase();
+        var filteredScenarios = localState.scenarios.filter(function (sc) {
+          if (fCourse !== "ALL" && sc.course !== fCourse && sc.course !== "TOUS") return false;
+          if (qSearch) {
+            var hay = [sc.title || "", sc.course || "", sc.context || "", sc.equipment || "", sc.plastronNotes || ""].join(" ").toLowerCase();
+            if (hay.indexOf(qSearch) === -1) return false;
+          }
+          return true;
+        });
+        if (filteredScenarios.length === 0) {
+          html += '<p class="muted" style="margin:6px 0;">Aucun scénario ne correspond aux filtres sélectionnés.</p>';
+        }
+        filteredScenarios.forEach(function (sc) {
           var attachedIds = getScenarioStepIds(sc);
           var badgesHtml = attachedIds.length > 0
             ? '<div style="margin-top:4px;">' +
@@ -2552,8 +2690,9 @@
             (sc.plastronNotes ? '<div class="muted" style="font-size:11.5px;margin-top:2px;"><strong>Plastrons :</strong> ' + escapeHtml(sc.plastronNotes) + "</div>" : "") +
             badgesHtml +
             "  </div>" +
-            '  <div style="display:flex;gap:6px;flex-shrink:0;">' +
+            '  <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">' +
             '    <button type="button" class="btn btn-sm" data-action="open-scenario-modal" data-scenario-id="' + escapeHtml(sc.id) + '">Éditer</button>' +
+            '    <button type="button" class="btn btn-sm btn-ghost" data-action="duplicate-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">Dupliquer</button>' +
             '    <button type="button" class="btn btn-sm btn-danger" data-action="delete-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">×</button>' +
             "  </div>" +
             "</div>";
@@ -2871,12 +3010,16 @@
           '<form id="scenario-form" data-scenario-id="' + escapeHtml(scenarioId || "") + '">' +
           "  <label>Titre du scénario</label>" +
           '  <input type="text" id="sc-title" required value="' + escapeHtml(sc ? sc.title : "") + '" />' +
-          "  <label>Formation</label>" +
+          "  <label>Formation / Filière</label>" +
           '  <select id="sc-course">' +
           '    <option value="PSC"' + (sc && sc.course === "PSC" ? " selected" : "") + ">PSC</option>" +
+          '    <option value="PSE"' + (sc && sc.course === "PSE" ? " selected" : "") + ">PSE</option>" +
           '    <option value="STGN1"' + (sc && sc.course === "STGN1" ? " selected" : "") + ">STGN1</option>" +
-          '    <option value="TOUS"' + (sc && sc.course === "TOUS" ? " selected" : "") + ">PSC & STGN1</option>" +
+          '    <option value="SST"' + (sc && sc.course === "SST" ? " selected" : "") + ">SST</option>" +
+          '    <option value="TOUS"' + (sc && sc.course === "TOUS" ? " selected" : "") + ">Toutes filières</option>" +
           "  </select>" +
+          '  <label for="sc-target-minutes">Durée repère cible (minutes — optionnel)</label>' +
+          '  <input type="number" id="sc-target-minutes" min="1" max="240" value="' + escapeHtml(sc && sc.targetMinutes ? sc.targetMinutes : "") + '" placeholder="Ex: 6" style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:11px;" />' +
           "  <label>Format d'équipe autorisé (si aucun ou les deux cochés : Binôme et Trinôme possibles)</label>" +
           '  <div style="display:flex;flex-wrap:wrap;gap:14px;background:var(--bg-input);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:9px 11px;margin-bottom:11px;">' +
           '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
@@ -3089,6 +3232,29 @@
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+      }
+
+      function showEditStampedTopModal(mesId, lineIdx) {
+        var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
+        if (!mes) return;
+        var lines = String(mes.actions || "").split(/\r?\n/);
+        var idx = parseInt(lineIdx, 10);
+        if (isNaN(idx) || idx < 0 || idx >= lines.length) return;
+        var currentLine = lines[idx].trim();
+        var m = currentLine.match(/^\[(\d{1,3}:\d{2})\]\s*(.+)$/);
+        var curTime = m ? m[1] : formatDuration(getMesElapsedMs(mes));
+        var curLabel = m ? m[2] : currentLine;
+
+        openModal(
+          "Modifier le Top Chrono horodaté",
+          '<form id="edit-stamped-top-form" data-mes-id="' + escapeHtml(mesId) + '" data-line-idx="' + idx + '">' +
+          '  <label for="stamped-top-time">Horodatage (mm:ss)</label>' +
+          '  <input type="text" id="stamped-top-time" required value="' + escapeHtml(curTime) + '" placeholder="02:15" />' +
+          '  <label for="stamped-top-label">Libellé du Top Chrono</label>' +
+          '  <input type="text" id="stamped-top-label" required value="' + escapeHtml(curLabel) + '" placeholder="Ex: Pose garrot" />' +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer les modifications</button>' +
+          "</form>"
+        );
       }
 
       function showMesStepsModal(mesId) {
@@ -3568,6 +3734,95 @@
           return;
         }
 
+        if (action === "toggle-balance-odd") {
+          localState.session.balanceOddGroups = Boolean(target.checked);
+          persistLocalOnly();
+          return;
+        }
+
+        if (action === "rotate-mes-team") {
+          var mesRot = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
+          if (!mesRot) return;
+          var allLearners = localState.session.learners || [];
+          var nextLearners = [];
+          if (allLearners.length > 0) {
+            var curList = mesRot.learners || [];
+            var lastLearner = curList.length ? curList[curList.length - 1] : "";
+            var startPos = 0;
+            if (lastLearner) {
+              var foundIdx = -1;
+              for (var k = 0; k < allLearners.length; k++) {
+                if (allLearners[k] === lastLearner) foundIdx = k;
+              }
+              if (foundIdx !== -1) startPos = (foundIdx + 1) % allLearners.length;
+            }
+            var teamSize = Math.max(1, (curList && curList.length) || (localState.session.courseType === "PSC" ? 1 : (localState.session.trinomeEnabled ? 3 : 2)));
+            for (var stepL = 0; stepL < Math.min(teamSize, allLearners.length); stepL++) {
+              nextLearners.push(allLearners[(startPos + stepL) % allLearners.length]);
+            }
+          }
+          mesRot.learners = nextLearners;
+          mesRot.elapsedMs = 0;
+          mesRot.running = false;
+          mesRot.startedAt = null;
+          mesRot.observations = "";
+          mesRot.actions = "";
+          mesRot.positives = "";
+          mesRot.improvements = "";
+          mesRot.debrief = "";
+          persistLocalOnly();
+          renderApp();
+          showToast("Rotation d'équipe effectuée (chrono à 00:00)");
+          return;
+        }
+
+        if (action === "edit-stamped-top") {
+          showEditStampedTopModal(target.getAttribute("data-mes-id"), target.getAttribute("data-line-idx"));
+          return;
+        }
+
+        if (action === "delete-stamped-top") {
+          var mesDelTop = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
+          var idxDelTop = parseInt(target.getAttribute("data-line-idx"), 10);
+          if (mesDelTop && !isNaN(idxDelTop)) {
+            var linesDel = String(mesDelTop.actions || "").split(/\r?\n/);
+            if (idxDelTop >= 0 && idxDelTop < linesDel.length) {
+              linesDel.splice(idxDelTop, 1);
+              mesDelTop.actions = rebuildActionsText(linesDel);
+              persistLocalOnly();
+              renderApp();
+              showToast("Top Chrono retiré");
+            }
+          }
+          return;
+        }
+
+        if (action === "filter-scenario-course") {
+          localState.scenarioFilterCourse = target.getAttribute("data-course") || "ALL";
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
+        if (action === "duplicate-scenario") {
+          var dupId = target.getAttribute("data-scenario-id");
+          var dupSrc = localState.scenarios.find(function (s) { return s.id === dupId; });
+          if (dupSrc) {
+            var copyObj = Object.assign({}, dupSrc, {
+              id: uid("sc"),
+              title: (dupSrc.title || "Scénario") + " (copie)",
+              allowedGroupSizes: getScenarioAllowedGroupSizes(dupSrc),
+              topChronoIds: getScenarioStepIds(dupSrc),
+              customTopChronoEdited: true
+            });
+            localState.scenarios.unshift(copyObj);
+            persistLocalOnly();
+            renderApp();
+            showToast("Scénario dupliqué");
+          }
+          return;
+        }
+
         if (action === "toggle-trinome") {
           localState.session.trinomeEnabled = !localState.session.trinomeEnabled;
           persistLocalOnly();
@@ -3616,9 +3871,27 @@
           var pool = localState.scenarios.filter(function (s) { return s.course === localState.session.courseType || s.course === "TOUS"; });
           if (pool.length === 0) pool = localState.scenarios.slice();
 
+          var groupSizesPlan = [];
+          if (groupSize > 1 && localState.session.balanceOddGroups !== false && learners.length % groupSize === 1 && learners.length >= groupSize + 1) {
+            var fullGroupsCount = Math.floor(learners.length / groupSize) - 1;
+            for (var fg = 0; fg < fullGroupsCount; fg++) groupSizesPlan.push(groupSize);
+            var remCount = learners.length - fullGroupsCount * groupSize;
+            var firstSplit = Math.ceil(remCount / 2);
+            var secondSplit = remCount - firstSplit;
+            groupSizesPlan.push(firstSplit);
+            if (secondSplit > 0) groupSizesPlan.push(secondSplit);
+          } else {
+            for (var rg = 0; rg < learners.length; rg += groupSize) {
+              groupSizesPlan.push(Math.min(groupSize, learners.length - rg));
+            }
+          }
+
           var created = [];
-          for (var g = 0; g < learners.length; g += groupSize) {
-            var grp = learners.slice(g, g + groupSize);
+          var cursorL = 0;
+          for (var g = 0; g < groupSizesPlan.length; g++) {
+            var curSz = groupSizesPlan[g];
+            var grp = learners.slice(cursorL, cursorL + curSz);
+            cursorL += curSz;
             var grpSizeActual = grp.length;
             var eligiblePool = pool.filter(function (scItem) {
               return matchesScenarioGroupSize(scItem, grpSizeActual);
@@ -3633,6 +3906,7 @@
               scenarioContext: scPick ? scPick.context : "",
               scenarioEquipment: scPick && scPick.equipment ? scPick.equipment : "",
               scenarioPlastron: scPick && scPick.plastronNotes ? scPick.plastronNotes : "",
+              targetMinutes: scPick && scPick.targetMinutes ? scPick.targetMinutes : "",
               selectedStepIds: scPick ? getScenarioStepIds(scPick) : localState.keySteps.map(function (k) { return k.id; }),
               elapsedMs: 0,
               running: false,
@@ -3665,6 +3939,7 @@
             scenarioContext: scObj.context,
             scenarioEquipment: scObj.equipment || "",
             scenarioPlastron: scObj.plastronNotes || "",
+            targetMinutes: scObj.targetMinutes || "",
             selectedStepIds: getScenarioStepIds(scObj),
             elapsedMs: 0,
             running: false,
@@ -3999,6 +4274,13 @@
 
       /* Sauvegarde temps réel des notes MES sans perte de focus */
       document.addEventListener("input", function (e) {
+        if (e.target && e.target.id === "scenario-search-input") {
+          localState.scenarioSearchQuery = e.target.value;
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
         var field = e.target.getAttribute("data-mes-field");
         if (!field) return;
         var mesId = e.target.getAttribute("data-mes-id");
@@ -4528,6 +4810,7 @@
             context: document.getElementById("sc-context").value.trim(),
             equipment: document.getElementById("sc-equipment") ? document.getElementById("sc-equipment").value.trim() : "",
             plastronNotes: document.getElementById("sc-plastron") ? document.getElementById("sc-plastron").value.trim() : "",
+            targetMinutes: document.getElementById("sc-target-minutes") ? document.getElementById("sc-target-minutes").value.trim() : "",
             topChronoIds: checkedTopIds,
             customTopChronoEdited: true
           };
@@ -4558,6 +4841,27 @@
           });
           closeModal();
           generateHistorySessionPdf(pdfTitle, selectedItems);
+          return;
+        }
+
+        if (form.id === "edit-stamped-top-form") {
+          var mIdTop = form.getAttribute("data-mes-id");
+          var idxTop = parseInt(form.getAttribute("data-line-idx"), 10);
+          var tVal = document.getElementById("stamped-top-time").value.trim();
+          var lVal = document.getElementById("stamped-top-label").value.trim();
+          var mesObjTop = localState.activeMesList.find(function (m) { return m.id === mIdTop; });
+          if (mesObjTop && !isNaN(idxTop) && lVal) {
+            var linesTop = String(mesObjTop.actions || "").split(/\r?\n/);
+            if (idxTop >= 0 && idxTop < linesTop.length) {
+              var cleanT = tVal.replace(/^\[|\]$/g, "").trim();
+              linesTop[idxTop] = cleanT ? ("[" + cleanT + "] " + lVal) : lVal;
+              mesObjTop.actions = rebuildActionsText(linesTop);
+              closeModal();
+              persistLocalOnly();
+              renderApp();
+              showToast("Top Chrono modifié");
+            }
+          }
           return;
         }
 
