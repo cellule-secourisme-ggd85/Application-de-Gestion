@@ -2737,7 +2737,7 @@
             return '<button type="button" class="chip' + fAct + '" data-action="filter-scenario-course" data-course="' + fil + '">' + fLabel + "</button>";
           }).join("") +
           "  </div>" +
-          '  <input type="text" id="scenario-search-input" value="' + escapeHtml(localState.scenarioSearchQuery || "") + '" placeholder="Rechercher un scénario par mot-clé (titre, contexte, matériel, plastron)..." style="margin-bottom:10px;" />' +
+          '  <input type="text" id="scenario-search-input" value="' + escapeHtml(localState.scenarioSearchQuery || "") + '" placeholder="Rechercher un scénario par mot-clé (titre, contexte, matériel, plastron)..." style="margin-bottom:10px;" />' +;
 
         var fCourse = localState.scenarioFilterCourse || "ALL";
         var qSearch = String(localState.scenarioSearchQuery || "").trim().toLowerCase();
