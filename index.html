@@ -1152,16 +1152,102 @@
           scenarioFilterCourse: "ALL",
           scenarioSearchQuery: "",
           scenarios: [
-            { id: "sc1", title: "Arrêt cardiaque sur voie publique", course: "PSC", formats: ["Solo", "Binôme"], context: "Victime inconsciente qui ne respire pas devant un commerce. Témoin présent et DAE à proximité.", topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"] },
-            { id: "sc2", title: "Obstruction totale des voies aériennes (adulte)", course: "PSC", formats: ["Solo", "Binôme"], context: "Collègue en pause déjeuner qui porte les mains à sa gorge, aucun son ne sort.", topChronoIds: ["ks1", "ks9", "ks3", "ks5", "ks8"] },
-            { id: "sc3", title: "Hémorragie externe membre inférieur (outil)", course: "PSC", formats: ["Solo", "Binôme"], context: "Blessure profonde au mollet avec saignement abondant lors d'un bricolage.", topChronoIds: ["ks1", "ks4", "ks3", "ks8"] },
-            { id: "sc4", title: "Perte de connaissance (PLS) post-malaise", course: "PSC", formats: ["Solo", "Binôme"], context: "Personne allongée au sol, inconsciente mais ventilation régulière.", topChronoIds: ["ks1", "ks2", "ks3", "ks7", "ks8"] },
-            { id: "sc5", title: "Brûlure thermique étendue avant-bras", course: "PSC", formats: ["Solo"], context: "Projection d'eau bouillante en cuisine, victime algique et agitée.", topChronoIds: ["ks1", "ks10", "ks3", "ks8"] },
-            { id: "sc6", title: "Plaie hémorragique par arme blanche — Pose de garrot", course: "STGN1", formats: ["Binôme", "Trinôme"], context: "Intervention sur rixe, victime présentant un saignement artériel fémoral actif. Zone sécurisée.", topChronoIds: ["ks1", "ks11", "ks4", "ks2", "ks3", "ks8"] },
-            { id: "sc7", title: "Traumatisme thoracique & mise à l'abri", course: "STGN1", formats: ["Binôme", "Trinôme"], context: "Camarade touché lors d'une progression, détresse respiratoire, extraction et bilan.", topChronoIds: ["ks1", "ks11", "ks2", "ks3", "ks8"] },
-            { id: "sc8", title: "Blessé multiple (triage rapide & garrot + PLS)", course: "STGN1", formats: ["Binôme", "Trinôme"], context: "Accident de circulation impliquant deux victimes : une hémorragie grave et une perte de connaissance.", topChronoIds: ["ks1", "ks12", "ks4", "ks7", "ks3", "ks8"] },
-            { id: "sc9", title: "Arrêt cardio-respiratoire en binôme avec relais", course: "STGN1", formats: ["Binôme", "Trinôme"], context: "Malaise grave d'un personnel en service, RCP à deux sauveteurs et mise en œuvre DAE.", topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"] },
-            { id: "sc10", title: "Hypothermie & traumatisme membre supérieur", course: "STGN1", formats: ["Binôme", "Trinôme"], context: "Recherche de personne disparue en zone humide, victime retrouvée consciente, frigorifiée avec fracture clavicule.", topChronoIds: ["ks1", "ks2", "ks13", "ks3", "ks8"] }
+            {
+              id: "sc-psc-1",
+              title: "Arrêt cardiaque & alerte avec DAE sur voie publique",
+              course: "PSC",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Passant effondré devant un commerce. Témoin à proximité et DAE signalé à 50 mètres.",
+              equipment: "Mannequin adulte QCPR, DAE de formation + électrodes, tapis de sol, lingettes désinfectantes.",
+              plastronNotes: "Victime : allongée immobile, ne répond pas et ne respire pas. Témoin : paniqué au début, peut appeler les secours et aller chercher le DAE sur consigne claire.",
+              targetMinutes: "6",
+              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
+            },
+            {
+              id: "sc-psc-2",
+              title: "Hémorragie externe importante à l'avant-bras",
+              course: "PSC",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Saignement abondant et continu à l'avant-bras suite à un bris de verre en atelier.",
+              equipment: "Mannequin ou plastron avec plaie hémorragique, compresses stériles / pansement compressif, gants à usage unique, couverture de survie.",
+              plastronNotes: "Victime : assise ou allongée, consciente, anxieuse, saignement actif non stoppé spontanément. Témoin : présent à proximité, peut aider à l'alerte.",
+              targetMinutes: "5",
+              topChronoIds: ["ks1", "ks4", "ks3", "ks8"]
+            },
+            {
+              id: "sc-pse-1",
+              title: "Détresse circulatoire hémorragique & bilan d'équipe",
+              course: "PSE",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Victime blessée lors d'une chute avec saignement abondant, pâleur et sueurs.",
+              equipment: "Lot PSE (garrot tourniquet, pansement compressif, insufflateur / barrière, couverture de survie, fiche bilan).",
+              plastronNotes: "Victime : consciente mais ralentie, froide, saignement actif. Témoin : décrit brièvement l'événement et signale l'heure de début.",
+              targetMinutes: "8",
+              topChronoIds: ["ks1", "ks4", "ks2", "ks3", "ks8"]
+            },
+            {
+              id: "sc-pse-2",
+              title: "Arrêt cardio-respiratoire pris en charge en équipe",
+              course: "PSE",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Malaise brutal d'un usager dans un espace public ; victime inconsciente ne respirant pas.",
+              equipment: "Mannequin adulte QCPR, DAE opérationnel, matériel d'insufflation / barrière, tapis de sol.",
+              plastronNotes: "Victime : immobile, inconsciente, absence de ventilation normale. Témoin : indique que la victime s'est effondrée il y a moins de 3 minutes.",
+              targetMinutes: "8",
+              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
+            },
+            {
+              id: "sc-stgn1-1",
+              title: "Plaie hémorragique haute (racine de membre) — Garrot & mise à l'abri",
+              course: "STGN1",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Intervention en zone à risque levé : personnel blessé à la cuisse avec hémorragie artérielle sévère.",
+              equipment: "Garrots tourniquets entraînement, pansement compressif type CHUT, plaie de simulation, couverture de survie, ciseaux.",
+              plastronNotes: "Victime : très algique, saignement actif simulé, nécessite un maintien de la pression / surveillance étroite. Témoin : collègue présent, aide à la mise à l'abri ou à l'alerte.",
+              targetMinutes: "7",
+              topChronoIds: ["ks1", "ks11", "ks4", "ks2", "ks3", "ks8"]
+            },
+            {
+              id: "sc-stgn1-2",
+              title: "Blessé multiple — Triage rapide, garrot & PLS",
+              course: "STGN1",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Accident sur voie de circulation impliquant deux victimes : une hémorragie grave et une perte de connaissance ventilant.",
+              equipment: "2 mannequins / plastrons, garrot tourniquet, pansement compressif, couvertures de survie, balisage / gilets HV.",
+              plastronNotes: "Victime 1 : hémorragie grave consciente. Victime 2 : inconsciente avec respiration présente. Témoin : donne la localisation exacte et l'état des axes.",
+              targetMinutes: "9",
+              topChronoIds: ["ks1", "ks12", "ks4", "ks7", "ks3", "ks8"]
+            },
+            {
+              id: "sc-sst-1",
+              title: "Brûlure thermique en milieu professionnel",
+              course: "SST",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Projection de liquide chaud sur l'avant-bras d'un salarié à proximité d'un point d'eau.",
+              equipment: "Point d'eau / arrosage simulé, pansement stérile non adhérent, fiche d'alerte / registre SST.",
+              plastronNotes: "Victime : consciente, se plaint d'une vive douleur brûlante à l'avant-bras. Témoin : collègue présent au poste voisin.",
+              targetMinutes: "6",
+              topChronoIds: ["ks1", "ks10", "ks3", "ks8"]
+            },
+            {
+              id: "sc-sst-2",
+              title: "Étouffement total sur le lieu de travail",
+              course: "SST",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Salarié en pause qui se lève brusquement, incapable de parler, respirer ou tousser.",
+              equipment: "Tapis de sol, mannequin / plastron adapté, consigne de secours.",
+              plastronNotes: "Victime : debout, mains autour du cou, visage congestionné, ne peut émettre aucun son. Témoin : collègue présent, alerte les secours si la situation s'aggrave.",
+              targetMinutes: "5",
+              topChronoIds: ["ks1", "ks9", "ks3", "ks8"]
+            }
           ],
           keySteps: [
             { id: "ks1", label: "Sécurisation zone" },
@@ -2344,10 +2430,7 @@
           '    <button type="button" class="chip' + (sess.courseType === "STGN1" ? " active" : "") + '" data-action="set-course-type" data-course="STGN1">STGN1</button>' +
           '    <button type="button" class="chip' + (sess.courseType === "SST" ? " active" : "") + '" data-action="set-course-type" data-course="SST">SST</button>' +
           '<button type="button" class="chip' + (sess.trinomeEnabled ? " active" : "") + '" data-action="toggle-trinome">Option Trinôme : ' + (sess.trinomeEnabled ? "ACTIVÉE" : "Désactivée") + "</button>" +
-          '<label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 0 4px;color:var(--text);font-size:12.5px;cursor:pointer;">' +
-          '  <input type="checkbox" data-action="toggle-balance-odd"' + (sess.balanceOddGroups !== false ? " checked" : "") + ' style="width:auto;margin:0;" />' +
-          "  <span>Équilibrer automatiquement les groupes si effectif impair</span>" +
-          "</label>" +
+
           "  </div>" +
           '  <label for="learner-input">Ajouter des apprenants (un nom ou plusieurs séparés par virgule / retour à la ligne)</label>' +
           '  <div style="display:flex;gap:8px;margin-bottom:10px;">' +
@@ -2654,7 +2737,7 @@
             return '<button type="button" class="chip' + fAct + '" data-action="filter-scenario-course" data-course="' + fil + '">' + fLabel + "</button>";
           }).join("") +
           "  </div>" +
-          '  <input type="text" id="scenario-search-input" value="' + escapeHtml(localState.scenarioSearchQuery || "") + '" placeholder="Rechercher un scénario par mot-clé (titre, contexte, matériel, plastron)..." style="margin-bottom:10px;" />';
+          '  <input type="text" id="scenario-search-input" value="' + escapeHtml(localState.scenarioSearchQuery || "") + '" placeholder="Rechercher un scénario par mot-clé (titre, contexte, matériel, plastron)..." style="margin-bottom:10px;" />' +
 
         var fCourse = localState.scenarioFilterCourse || "ALL";
         var qSearch = String(localState.scenarioSearchQuery || "").trim().toLowerCase();
@@ -2926,7 +3009,7 @@
 
       function showInventoryModal(masterId, sublotId) {
         var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
-        var sub = mLot && (mLot.sublots || []).find(function (s) { return s.id === sublotId; });
+        var sub = mLot && mLot.sublots.find(function (s) { return s.id === sublotId; });
         if (!sub) return;
         var canEdit = canManageLotsAndSites();
 
@@ -3234,7 +3317,7 @@
         win.document.close();
       }
 
-      function showEditStampedTopModal(mesId, lineIdx) {
+            function showEditStampedTopModal(mesId, lineIdx) {
         var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
         if (!mes) return;
         var lines = String(mes.actions || "").split(/\r?\n/);
@@ -3734,12 +3817,6 @@
           return;
         }
 
-        if (action === "toggle-balance-odd") {
-          localState.session.balanceOddGroups = Boolean(target.checked);
-          persistLocalOnly();
-          return;
-        }
-
         if (action === "rotate-mes-team") {
           var mesRot = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
           if (!mesRot) return;
@@ -3872,7 +3949,7 @@
           if (pool.length === 0) pool = localState.scenarios.slice();
 
           var groupSizesPlan = [];
-          if (groupSize > 1 && localState.session.balanceOddGroups !== false && learners.length % groupSize === 1 && learners.length >= groupSize + 1) {
+          if (groupSize > 1 && learners.length % groupSize === 1 && learners.length >= groupSize + 1) {
             var fullGroupsCount = Math.floor(learners.length / groupSize) - 1;
             for (var fg = 0; fg < fullGroupsCount; fg++) groupSizesPlan.push(groupSize);
             var remCount = learners.length - fullGroupsCount * groupSize;
