@@ -1635,7 +1635,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-            function showToast(msg) {
+      function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2754,7 +2754,7 @@
 
       function showInventoryModal(masterId, sublotId) {
         var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
-        var sub = mLot && mLot.sublots.find(function (s) { return s.id === sublotId; });
+        var sub = mLot && (mLot.sublots || []).find(function (s) { return s.id === sublotId; });
         if (!sub) return;
         var canEdit = canManageLotsAndSites();
 
@@ -3023,7 +3023,7 @@
           '  @media print { body { margin: 12mm; } .no-print { display: none; } }',
           '</style></head><body>',
           '<div class="no-print" style="background:#0B1E3D;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">',
-          '  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d'impression.</span>',
+          '  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d\'impression.</span>',
           '  <button onclick="window.print()" style="background:#22C55E;color:#052e16;border:none;padding:7px 14px;border-radius:6px;font-weight:800;cursor:pointer;">Imprimer / Enregistrer PDF</button>',
           '</div>',
           '<div class="doc-header">',
