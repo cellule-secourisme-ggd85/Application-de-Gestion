@@ -1620,6 +1620,30 @@
         return "En attente";
       }
 
+      function getScenarioAllowedGroupSizes(sc) {
+        if (!sc) return [1, 2, 3];
+        if (Array.isArray(sc.allowedGroupSizes) && sc.allowedGroupSizes.length > 0) {
+          return sc.allowedGroupSizes.slice();
+        }
+        return [1, 2, 3];
+      }
+
+      function matchesScenarioGroupSize(sc, groupSize) {
+        if (!groupSize || groupSize <= 1) return true;
+        var allowed = getScenarioAllowedGroupSizes(sc);
+        return allowed.indexOf(groupSize) !== -1;
+      }
+
+      function getScenarioFormatLabel(sc) {
+        var allowed = getScenarioAllowedGroupSizes(sc);
+        var hasBinome = allowed.indexOf(2) !== -1;
+        var hasTrinome = allowed.indexOf(3) !== -1;
+        if (hasBinome && hasTrinome) return "Binôme ou Trinôme";
+        if (hasBinome) return "Binôme uniquement";
+        if (hasTrinome) return "Trinôme uniquement";
+        return "Tous formats";
+      }
+
       function getScenarioStepIds(scenario) {
         if (!scenario || !Array.isArray(scenario.topChronoIds)) {
           return localState.keySteps.map(function (k) { return k.id; });
@@ -2319,7 +2343,13 @@
           "    </div>" +
           '    <button type="button" class="btn btn-sm btn-ghost" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">Étapes chrono</button>' +
           "  </div>" +
-          '  <div class="muted" style="background:var(--bg-input);padding:9px;border-radius:8px;margin-bottom:12px;">' + escapeHtml(selected.scenarioContext || "") + "</div>" +
+          '  <div class="muted" style="background:var(--bg-input);padding:9px;border-radius:8px;margin-bottom:10px;">' + escapeHtml(selected.scenarioContext || "") + "</div>" +
+          (selected.scenarioEquipment
+            ? '<div class="debrief-section" style="margin-bottom:10px;"><div class="debrief-label">Matériel à prévoir</div><div class="debrief-val">' + escapeHtml(selected.scenarioEquipment) + "</div></div>"
+            : "") +
+          (selected.scenarioPlastron
+            ? '<div class="debrief-section" style="margin-bottom:12px;"><div class="debrief-label">Consignes plastrons (victime et témoin)</div><div class="debrief-val">' + escapeHtml(selected.scenarioPlastron) + "</div></div>"
+            : "") +
 
           '  <h4 style="margin:0 0 8px;font-size:14px;color:var(--gold);">Notes & Débriefing (Chronomètre intégré)</h4>' +
           '  <div class="chrono-sticky">' +
@@ -2512,11 +2542,14 @@
               "</div>"
             : '<div class="muted" style="margin-top:4px;font-size:11.5px;">Aucun Top Chrono rattaché</div>';
 
+          var fmtLabel = getScenarioFormatLabel(sc);
           html +=
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);">' +
             "  <div>" +
-            '    <span class="tag">' + escapeHtml(sc.course) + "</span> <strong>" + escapeHtml(sc.title) + "</strong>" +
+            '    <span class="tag">' + escapeHtml(sc.course) + '</span> <span class="tag" style="background:var(--blue-soft);color:#93C5FD;">' + escapeHtml(fmtLabel) + "</span> <strong>" + escapeHtml(sc.title) + "</strong>" +
             '    <div class="muted">' + escapeHtml(sc.context) + "</div>" +
+            (sc.equipment ? '<div class="muted" style="font-size:11.5px;margin-top:2px;"><strong>Matériel :</strong> ' + escapeHtml(sc.equipment) + "</div>" : "") +
+            (sc.plastronNotes ? '<div class="muted" style="font-size:11.5px;margin-top:2px;"><strong>Plastrons :</strong> ' + escapeHtml(sc.plastronNotes) + "</div>" : "") +
             badgesHtml +
             "  </div>" +
             '  <div style="display:flex;gap:6px;flex-shrink:0;">' +
@@ -2829,6 +2862,9 @@
         var initialSelectedIds = sc
           ? getScenarioStepIds(sc)
           : localState.keySteps.map(function (k) { return k.id; });
+        var allowedSizes = getScenarioAllowedGroupSizes(sc);
+        var binomeChecked = allowedSizes.indexOf(2) !== -1 ? " checked" : "";
+        var trinomeChecked = allowedSizes.indexOf(3) !== -1 ? " checked" : "";
 
         openModal(
           sc ? "Modifier le scénario" : "Créer un scénario",
@@ -2841,8 +2877,23 @@
           '    <option value="STGN1"' + (sc && sc.course === "STGN1" ? " selected" : "") + ">STGN1</option>" +
           '    <option value="TOUS"' + (sc && sc.course === "TOUS" ? " selected" : "") + ">PSC & STGN1</option>" +
           "  </select>" +
-          "  <label>Contexte & consignes victime/plastron</label>" +
+          "  <label>Format d'équipe autorisé (si aucun ou les deux cochés : Binôme et Trinôme possibles)</label>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:14px;background:var(--bg-input);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:9px 11px;margin-bottom:11px;">' +
+          '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
+          '      <input type="checkbox" id="sc-allow-binome"' + binomeChecked + ' style="width:auto;margin:0;" />' +
+          "      <span>Binôme</span>" +
+          "    </label>" +
+          '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
+          '      <input type="checkbox" id="sc-allow-trinome"' + trinomeChecked + ' style="width:auto;margin:0;" />' +
+          "      <span>Trinôme</span>" +
+          "    </label>" +
+          "  </div>" +
+          "  <label>Contexte</label>" +
           '  <textarea id="sc-context" required>' + escapeHtml(sc ? sc.context : "") + "</textarea>" +
+          "  <label>Matériel à prévoir</label>" +
+          '  <textarea id="sc-equipment" placeholder="Ex: Mannequin QCPR, DAE formation, garrot tourniquet, couverture de survie...">' + escapeHtml(sc && sc.equipment ? sc.equipment : "") + "</textarea>" +
+          "  <label>Consignes plastrons (victime et témoin)</label>" +
+          '  <textarea id="sc-plastron" placeholder="Ex: Victime inconsciente qui ne respire pas ; témoin présent près du téléphone...">' + escapeHtml(sc && sc.plastronNotes ? sc.plastronNotes : "") + "</textarea>" +
           '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
           '    <label style="margin:0;">Top Chrono associés à ce scénario</label>' +
           '    <div style="display:flex;gap:6px;">' +
@@ -3568,13 +3619,20 @@
           var created = [];
           for (var g = 0; g < learners.length; g += groupSize) {
             var grp = learners.slice(g, g + groupSize);
-            var scPick = pool[(created.length) % pool.length];
+            var grpSizeActual = grp.length;
+            var eligiblePool = pool.filter(function (scItem) {
+              return matchesScenarioGroupSize(scItem, grpSizeActual);
+            });
+            if (eligiblePool.length === 0) eligiblePool = pool.slice();
+            var scPick = eligiblePool[(created.length) % eligiblePool.length];
             created.push({
               id: uid("mes"),
-              format: grp.length === 1 ? "Solo" : grp.length === 2 ? "Binôme" : formatName,
+              format: grpSizeActual === 1 ? "Solo" : grpSizeActual === 2 ? "Binôme" : "Trinôme",
               learners: grp,
               scenarioTitle: scPick ? scPick.title : "Mise en situation",
               scenarioContext: scPick ? scPick.context : "",
+              scenarioEquipment: scPick && scPick.equipment ? scPick.equipment : "",
+              scenarioPlastron: scPick && scPick.plastronNotes ? scPick.plastronNotes : "",
               selectedStepIds: scPick ? getScenarioStepIds(scPick) : localState.keySteps.map(function (k) { return k.id; }),
               elapsedMs: 0,
               running: false,
@@ -3605,6 +3663,8 @@
             learners: localState.session.learners.slice(0, localState.session.courseType === "PSC" ? 1 : 2),
             scenarioTitle: scObj.title,
             scenarioContext: scObj.context,
+            scenarioEquipment: scObj.equipment || "",
+            scenarioPlastron: scObj.plastronNotes || "",
             selectedStepIds: getScenarioStepIds(scObj),
             elapsedMs: 0,
             running: false,
@@ -4450,12 +4510,24 @@
             form.querySelectorAll(".sc-topchrono-chk:checked"),
             function (c) { return c.value; }
           );
+          var allowBinome = Boolean(document.getElementById("sc-allow-binome") && document.getElementById("sc-allow-binome").checked);
+          var allowTrinome = Boolean(document.getElementById("sc-allow-trinome") && document.getElementById("sc-allow-trinome").checked);
+          var computedSizes = [];
+          if (!allowBinome && !allowTrinome) {
+            computedSizes = [1, 2, 3];
+          } else {
+            if (allowBinome) computedSizes.push(2);
+            if (allowTrinome) computedSizes.push(3);
+          }
           var scPayload = {
             id: editScId || uid("sc"),
             title: document.getElementById("sc-title").value.trim(),
             course: document.getElementById("sc-course").value,
             formats: ["Solo", "Binôme", "Trinôme"],
+            allowedGroupSizes: computedSizes,
             context: document.getElementById("sc-context").value.trim(),
+            equipment: document.getElementById("sc-equipment") ? document.getElementById("sc-equipment").value.trim() : "",
+            plastronNotes: document.getElementById("sc-plastron") ? document.getElementById("sc-plastron").value.trim() : "",
             topChronoIds: checkedTopIds,
             customTopChronoEdited: true
           };
