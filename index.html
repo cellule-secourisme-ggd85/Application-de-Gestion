@@ -1036,6 +1036,7 @@
           ],
           alerts: [],
           reservationRequests: [],
+          customLogoDataUrl: "",
           mailConfig: {
             webhookUrl: "",
             senderLabel: "Cellule Secourisme GGD85"
@@ -1150,6 +1151,10 @@
           merged.mailConfig = { webhookUrl: "", senderLabel: "Cellule Secourisme GGD85" };
         }
         if (!Array.isArray(merged.sites)) merged.sites = base.sites.slice();
+        if (typeof merged.customLogoDataUrl !== "string") merged.customLogoDataUrl = "";
+        if (merged.customLogoDataUrl) {
+          localState.customLogoDataUrl = merged.customLogoDataUrl;
+        }
 
         (merged.masterLots || []).forEach(function (m) {
           (m.sublots || []).forEach(function (sub) {
@@ -1630,7 +1635,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-      function showToast(msg) {
+            function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -1642,8 +1647,9 @@
       }
 
       function getLogoMarkup() {
-        if (localState.customLogoDataUrl) {
-          return '<img src="' + escapeHtml(localState.customLogoDataUrl) + '" alt="Rondache GGD85" />';
+        var logoSrc = (sharedState && sharedState.customLogoDataUrl) || (localState && localState.customLogoDataUrl) || "";
+        if (logoSrc) {
+          return '<img src="' + escapeHtml(logoSrc) + '" alt="Rondache GGD85" />';
         }
         return RONDACHE_SVG;
       }
@@ -2474,15 +2480,18 @@
           html += "</div>";
         }
 
+        var currentLogoUrl = (sharedState && sharedState.customLogoDataUrl) || (localState && localState.customLogoDataUrl) || "";
         html +=
           '<div class="card">' +
           '  <h3 style="margin:0 0 8px;font-size:16px;">Rondache de la cellule</h3>' +
           '  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">' +
           '    <div class="rondache-box" style="width:68px;height:68px;">' + getLogoMarkup() + "</div>" +
-          '    <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-          '      <label class="btn btn-sm btn-primary" style="margin:0;cursor:pointer;">Importer une photo<input type="file" id="logo-file-input" accept="image/*" class="hidden" /></label>' +
-          (localState.customLogoDataUrl ? '<button type="button" class="btn btn-sm btn-ghost" data-action="reset-logo">Restaurer SVG officiel</button>' : "") +
-          "    </div>" +
+          (isAdmin
+            ? '    <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+              '      <label class="btn btn-sm btn-primary" style="margin:0;cursor:pointer;">Importer une photo<input type="file" id="logo-file-input" accept="image/*" class="hidden" /></label>' +
+              (currentLogoUrl ? '<button type="button" class="btn btn-sm btn-ghost" data-action="reset-logo">Restaurer SVG officiel</button>' : "") +
+              "    </div>"
+            : '    <span class="muted">Modification réservée à l’administrateur de la cellule.</span>') +
           "  </div>" +
           "</div>" +
 
@@ -3014,7 +3023,7 @@
           '  @media print { body { margin: 12mm; } .no-print { display: none; } }',
           '</style></head><body>',
           '<div class="no-print" style="background:#0B1E3D;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">',
-          '  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d\'impression.</span>',
+          '  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d'impression.</span>',
           '  <button onclick="window.print()" style="background:#22C55E;color:#052e16;border:none;padding:7px 14px;border-radius:6px;font-weight:800;cursor:pointer;">Imprimer / Enregistrer PDF</button>',
           '</div>',
           '<div class="doc-header">',
@@ -3891,10 +3900,16 @@
         }
 
         if (action === "reset-logo") {
+          if (!canManageUsers()) {
+            showToast("Action réservée à l'administrateur");
+            return;
+          }
+          sharedState.customLogoDataUrl = "";
           localState.customLogoDataUrl = "";
-          persistLocalOnly();
+          scheduleSharedSync();
           setupPwaAssets();
           renderApp();
+          showToast("Rondache officielle restaurée");
           return;
         }
 
@@ -3908,8 +3923,11 @@
         }
 
         if (action === "reset-local-state") {
-          if (!window.confirm("Réinitialiser vos paramètres locaux (scénarios, Top Chrono, rondache personnalisée, MES locales) à leur état d'origine ?\n\nAucune donnée synchronisée de la cellule (lots, réservations, alertes, sites) ne sera modifiée.")) return;
+          if (!window.confirm("Réinitialiser vos paramètres locaux (scénarios, Top Chrono, MES locales) à leur état d'origine ?\n\nAucune donnée synchronisée de la cellule (lots, réservations, alertes, sites, rondache) ne sera modifiée.")) return;
           localState = createDefaultLocalData();
+          if (sharedState && sharedState.customLogoDataUrl) {
+            localState.customLogoDataUrl = sharedState.customLogoDataUrl;
+          }
           localState.activeTab = "parametres";
           persistLocalOnly();
           setupPwaAssets();
@@ -3970,10 +3988,15 @@
         }
 
         if (e.target && e.target.id === "logo-file-input" && e.target.files && e.target.files[0]) {
+          if (!canManageUsers()) {
+            showToast("Modification de la rondache réservée à l'administrateur");
+            return;
+          }
           var reader = new FileReader();
           reader.onload = function (ev) {
+            sharedState.customLogoDataUrl = ev.target.result;
             localState.customLogoDataUrl = ev.target.result;
-            persistLocalOnly();
+            scheduleSharedSync();
             setupPwaAssets();
             renderApp();
             showToast("Rondache personnalisée appliquée");
