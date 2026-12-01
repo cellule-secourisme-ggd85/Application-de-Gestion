@@ -1826,7 +1826,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-            function showToast(msg) {
+      function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2412,10 +2412,29 @@
         return html + renderPedHistoriqueSubtab();
       }
 
+      function getDefaultGroupSizeForCourse(courseType) {
+        return (courseType === "STGN1" || courseType === "PSE") ? 2 : 1;
+      }
+
       function renderPedSessionSubtab() {
         var sess = localState.session;
-        var isStgn1 = sess.courseType === "STGN1";
-        var formatLabel = isStgn1 ? (sess.trinomeEnabled ? "Trinôme (3)" : "Binôme (2)") : "Solo (1)";
+        if (!sess.courseType || sess.courseType === "SST") {
+          sess.courseType = "PSC";
+        }
+        var supportsTeam = (sess.courseType === "STGN1" || sess.courseType === "PSE");
+        var curGroupSize = parseInt(sess.groupSize, 10);
+        if (curGroupSize !== 1 && curGroupSize !== 2) {
+          curGroupSize = getDefaultGroupSizeForCourse(sess.courseType);
+          sess.groupSize = curGroupSize;
+        }
+        if (!supportsTeam) {
+          curGroupSize = 1;
+          sess.groupSize = 1;
+          sess.trinomeEnabled = false;
+        }
+
+        var effectiveSize = (supportsTeam && sess.trinomeEnabled) ? 3 : curGroupSize;
+        var formatLabel = effectiveSize === 1 ? "Solo (1)" : (effectiveSize === 3 ? "Trinôme (3)" : "Binôme (2)");
 
         var compatibleScenarios = localState.scenarios.filter(function (s) {
           return s.course === sess.courseType || s.course === "TOUS";
@@ -2424,13 +2443,17 @@
         var html =
           '<div class="card">' +
           '  <h3 style="margin:0 0 10px;font-size:16px;">1. Paramètres de la session</h3>' +
-          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">' +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
           '    <button type="button" class="chip' + (sess.courseType === "PSC" ? " active" : "") + '" data-action="set-course-type" data-course="PSC">PSC</button>' +
           '    <button type="button" class="chip' + (sess.courseType === "PSE" ? " active" : "") + '" data-action="set-course-type" data-course="PSE">PSE</button>' +
           '    <button type="button" class="chip' + (sess.courseType === "STGN1" ? " active" : "") + '" data-action="set-course-type" data-course="STGN1">STGN1</button>' +
-          '    <button type="button" class="chip' + (sess.courseType === "SST" ? " active" : "") + '" data-action="set-course-type" data-course="SST">SST</button>' +
-          '<button type="button" class="chip' + (sess.trinomeEnabled ? " active" : "") + '" data-action="toggle-trinome">Option Trinôme : ' + (sess.trinomeEnabled ? "ACTIVÉE" : "Désactivée") + "</button>" +
-
+          "  </div>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">' +
+          '    <button type="button" class="chip' + (curGroupSize === 1 && !sess.trinomeEnabled ? " active" : "") + '" data-action="set-group-size" data-size="1">Solo</button>' +
+          '    <button type="button" class="chip' + (curGroupSize === 2 && !sess.trinomeEnabled ? " active" : "") + '" data-action="set-group-size" data-size="2">Binôme</button>' +
+          (supportsTeam
+            ? '<button type="button" class="chip' + (sess.trinomeEnabled ? " active" : "") + '" data-action="toggle-trinome">Option Trinôme : ' + (sess.trinomeEnabled ? "ACTIVÉE" : "Désactivée") + "</button>"
+            : "") +
           "  </div>" +
           '  <label for="learner-input">Ajouter des apprenants (un nom ou plusieurs séparés par virgule / retour à la ligne)</label>' +
           '  <div style="display:flex;gap:8px;margin-bottom:10px;">' +
@@ -2731,7 +2754,7 @@
           '    <button type="button" class="btn btn-sm btn-primary" data-action="open-scenario-modal">+ Nouveau scénario</button>' +
           "  </div>" +
           '  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
-          ["ALL", "PSC", "PSE", "STGN1", "SST"].map(function (fil) {
+          ["ALL", "PSC", "PSE", "STGN1"].map(function (fil) {
             var fLabel = fil === "ALL" ? "Toutes filières" : fil;
             var fAct = (localState.scenarioFilterCourse || "ALL") === fil ? " active" : "";
             return '<button type="button" class="chip' + fAct + '" data-action="filter-scenario-course" data-course="' + fil + '">' + fLabel + "</button>";
@@ -3098,7 +3121,6 @@
           '    <option value="PSC"' + (sc && sc.course === "PSC" ? " selected" : "") + ">PSC</option>" +
           '    <option value="PSE"' + (sc && sc.course === "PSE" ? " selected" : "") + ">PSE</option>" +
           '    <option value="STGN1"' + (sc && sc.course === "STGN1" ? " selected" : "") + ">STGN1</option>" +
-          '    <option value="SST"' + (sc && sc.course === "SST" ? " selected" : "") + ">SST</option>" +
           '    <option value="TOUS"' + (sc && sc.course === "TOUS" ? " selected" : "") + ">Toutes filières</option>" +
           "  </select>" +
           '  <label for="sc-target-minutes">Durée repère cible (minutes — optionnel)</label>' +
@@ -3317,7 +3339,7 @@
         win.document.close();
       }
 
-            function showEditStampedTopModal(mesId, lineIdx) {
+      function showEditStampedTopModal(mesId, lineIdx) {
         var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
         if (!mes) return;
         var lines = String(mes.actions || "").split(/\r?\n/);
@@ -3810,10 +3832,25 @@
         }
 
         if (action === "set-course-type") {
-          localState.session.courseType = target.getAttribute("data-course");
-          if (localState.session.courseType === "PSC") localState.session.trinomeEnabled = false;
+          var nextCourse = target.getAttribute("data-course") || "PSC";
+          localState.session.courseType = nextCourse;
+          localState.session.groupSize = getDefaultGroupSizeForCourse(nextCourse);
+          if (nextCourse === "PSC") {
+            localState.session.trinomeEnabled = false;
+          }
           persistLocalOnly();
           renderApp();
+          return;
+        }
+
+        if (action === "set-group-size") {
+          var pickedSize = parseInt(target.getAttribute("data-size"), 10);
+          if (pickedSize === 1 || pickedSize === 2) {
+            localState.session.groupSize = pickedSize;
+            localState.session.trinomeEnabled = false;
+            persistLocalOnly();
+            renderApp();
+          }
           return;
         }
 
@@ -3833,7 +3870,8 @@
               }
               if (foundIdx !== -1) startPos = (foundIdx + 1) % allLearners.length;
             }
-            var teamSize = Math.max(1, (curList && curList.length) || (localState.session.courseType === "PSC" ? 1 : (localState.session.trinomeEnabled ? 3 : 2)));
+            var sessTeamDefault = ((localState.session.courseType === "STGN1" || localState.session.courseType === "PSE") && localState.session.trinomeEnabled) ? 3 : (parseInt(localState.session.groupSize, 10) || getDefaultGroupSizeForCourse(localState.session.courseType));
+            var teamSize = Math.max(1, (curList && curList.length) || sessTeamDefault);
             for (var stepL = 0; stepL < Math.min(teamSize, allLearners.length); stepL++) {
               nextLearners.push(allLearners[(startPos + stepL) % allLearners.length]);
             }
@@ -3901,9 +3939,14 @@
         }
 
         if (action === "toggle-trinome") {
-          localState.session.trinomeEnabled = !localState.session.trinomeEnabled;
-          persistLocalOnly();
-          renderApp();
+          if (localState.session.courseType === "STGN1" || localState.session.courseType === "PSE") {
+            localState.session.trinomeEnabled = !localState.session.trinomeEnabled;
+            if (localState.session.trinomeEnabled) {
+              localState.session.groupSize = 2;
+            }
+            persistLocalOnly();
+            renderApp();
+          }
           return;
         }
 
@@ -3943,7 +3986,10 @@
             var j = Math.floor(Math.random() * (i + 1));
             var tmp = learners[i]; learners[i] = learners[j]; learners[j] = tmp;
           }
-          var groupSize = localState.session.courseType === "PSC" ? 1 : (localState.session.trinomeEnabled ? 3 : 2);
+          var isTeamCourse = (localState.session.courseType === "STGN1" || localState.session.courseType === "PSE");
+          var basePicked = parseInt(localState.session.groupSize, 10);
+          if (basePicked !== 1 && basePicked !== 2) basePicked = getDefaultGroupSizeForCourse(localState.session.courseType);
+          var groupSize = (isTeamCourse && localState.session.trinomeEnabled) ? 3 : basePicked;
           var formatName = groupSize === 1 ? "Solo" : groupSize === 2 ? "Binôme" : "Trinôme";
           var pool = localState.scenarios.filter(function (s) { return s.course === localState.session.courseType || s.course === "TOUS"; });
           if (pool.length === 0) pool = localState.scenarios.slice();
