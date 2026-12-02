@@ -1827,22 +1827,45 @@
         return mes.individualNotes;
       }
 
-      function buildCombinedMesNotesWithIndividuals(mes, baseText) {
-        var cleanBase = String(baseText || "").trim();
-        if (!isTeamMes(mes)) return cleanBase;
-        var learners = Array.isArray(mes.learners) ? mes.learners : [];
+      function getMesIndividualLearnerData(mes, idx) {
         var indMap = getMesIndividualNotes(mes);
+        var raw = indMap[String(idx)];
+        if (typeof raw === "string") {
+          indMap[String(idx)] = { positives: raw, improvements: "" };
+        } else if (!raw || typeof raw !== "object") {
+          indMap[String(idx)] = { positives: "", improvements: "" };
+        }
+        return indMap[String(idx)];
+      }
+
+      function buildCombinedMesPositives(mes) {
+        if (!isTeamMes(mes)) return String(mes.positives || "").trim();
+        var learners = Array.isArray(mes.learners) ? mes.learners : [];
         var lines = [];
         learners.forEach(function (name, idx) {
-          var key = String(idx);
-          var note = String((indMap && indMap[key]) || "").trim();
-          if (note) {
-            lines.push("- " + name + " : " + note);
-          }
+          var entry = getMesIndividualLearnerData(mes, idx);
+          var val = String(entry.positives || "").trim();
+          if (val) lines.push("- " + name + " : " + val);
         });
-        if (lines.length === 0) return cleanBase;
-        var indBlock = "Annotations individuelles :\n" + lines.join("\n");
-        return cleanBase ? (cleanBase + "\n\n" + indBlock) : indBlock;
+        if (lines.length > 0) return lines.join("\n");
+        return String(mes.positives || "").trim();
+      }
+
+      function buildCombinedMesImprovements(mes) {
+        if (!isTeamMes(mes)) return String(mes.improvements || "").trim();
+        var learners = Array.isArray(mes.learners) ? mes.learners : [];
+        var lines = [];
+        learners.forEach(function (name, idx) {
+          var entry = getMesIndividualLearnerData(mes, idx);
+          var val = String(entry.improvements || "").trim();
+          if (val) lines.push("- " + name + " : " + val);
+        });
+        if (lines.length > 0) return lines.join("\n");
+        return String(mes.improvements || "").trim();
+      }
+
+      function buildCombinedMesNotesWithIndividuals(mes, baseText) {
+        return String(baseText || "").trim();
       }
 
       function getMesStampedTops(mes) {
@@ -2660,12 +2683,21 @@
           '        <button type="button" class="btn btn-sm btn-ghost" data-action="reset-mes-timer" data-mes-id="' + escapeHtml(selected.id) + '">RAZ</button>' +
           "      </div>" +
           "    </div>" +
-          '    <div class="top-chrono-grid">' +
-          activeSteps.map(function (st) {
-            return '<button type="button" class="top-btn" data-action="stamp-mes-step" data-mes-id="' + escapeHtml(selected.id) + '" data-step-label="' + escapeHtml(st.label) + '">+ ' + escapeHtml(st.label) + "</button>";
-          }).join("") +
-          '      <button type="button" class="top-btn" style="border-style:dashed;color:#93C5FD;border-color:rgba(59,130,246,0.5);" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">+ Nouveau Top / Filtrer</button>' +
-          "    </div>" +
+          (function () {
+            var stampedLabels = {};
+            getMesStampedTops(selected).forEach(function (sp) {
+              if (sp && sp.label) stampedLabels[String(sp.label).trim()] = true;
+            });
+            var availableSteps = activeSteps.filter(function (st) {
+              return !stampedLabels[String(st.label || "").trim()];
+            });
+            if (!availableSteps.length) return "";
+            return '<div class="top-chrono-grid">' +
+              availableSteps.map(function (st) {
+                return '<button type="button" class="top-btn" data-action="stamp-mes-step" data-mes-id="' + escapeHtml(selected.id) + '" data-step-label="' + escapeHtml(st.label) + '">+ ' + escapeHtml(st.label) + "</button>";
+              }).join("") +
+              "</div>";
+          })() +
           (function () {
             var tMin = parseInt(selected.targetMinutes, 10);
             if (!(tMin > 0)) return "";
@@ -2690,42 +2722,50 @@
           "  </div>" +
 
           (function () {
-            if (!isTeamMes(selected)) return "";
+            if (!isTeamMes(selected)) {
+              return (
+                '  <label>Observations du formateur</label>' +
+                '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Attitude, gestion du stress, communication...">' + escapeHtml(selected.observations || "") + "</textarea>" +
+                '  <div class="grid-2">' +
+                "    <div>" +
+                "      <label>Points positifs</label>" +
+                '      <textarea data-mes-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Acquis validés...">' + escapeHtml(selected.positives || "") + "</textarea>" +
+                "    </div>" +
+                "    <div>" +
+                "      <label>Points à reprendre</label>" +
+                '      <textarea data-mes-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Axes de progression...">' + escapeHtml(selected.improvements || "") + "</textarea>" +
+                "    </div>" +
+                "  </div>"
+              );
+            }
             var learners = Array.isArray(selected.learners) ? selected.learners : [];
-            if (!learners.length) return "";
-            var indMap = getMesIndividualNotes(selected);
-            return '<div class="individual-notes-box">' +
-              '  <div style="font-size:12.5px;font-weight:800;color:#E9D5FF;">Annotations individuelles par apprenant (' + escapeHtml(selected.format || "Équipe") + ')</div>' +
-              '  <div class="muted" style="font-size:11.5px;">Remarques propres à chaque membre de l\'équipe, reprises dans le débriefing et l\'historique.</div>' +
-              learners.map(function (name, idx) {
-                var val = (indMap && indMap[String(idx)]) || "";
-                return '<div class="individual-learner-card">' +
-                  '  <div class="individual-learner-title">' + escapeHtml(name) + '</div>' +
-                  '  <textarea data-mes-individual-note="1" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Observation individuelle pour ' + escapeHtml(name) + '...">' + escapeHtml(val) + '</textarea>' +
-                  '</div>';
-              }).join("") +
-              '</div>';
+            return (
+              (learners.length > 0
+                ? '<div class="individual-notes-box">' +
+                  '  <div style="font-size:12.5px;font-weight:800;color:#E9D5FF;">Annotations individuelles par apprenant (' + escapeHtml(selected.format || "Équipe") + ')</div>' +
+                  '  <div class="muted" style="font-size:11.5px;">Points positifs et points à reprendre propres à chaque membre de l\'équipe.</div>' +
+                  learners.map(function (name, idx) {
+                    var entry = getMesIndividualLearnerData(selected, idx);
+                    return '<div class="individual-learner-card">' +
+                      '  <div class="individual-learner-title">' + escapeHtml(name) + '</div>' +
+                      '  <div class="grid-2">' +
+                      '    <div>' +
+                      '      <label style="color:#86EFAC;">Points positifs</label>' +
+                      '      <textarea data-mes-individual-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Acquis validés pour ' + escapeHtml(name) + '...">' + escapeHtml(entry.positives || "") + '</textarea>' +
+                      '    </div>' +
+                      '    <div>' +
+                      '      <label style="color:#FCA5A5;">Points à reprendre</label>' +
+                      '      <textarea data-mes-individual-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Axes de progression pour ' + escapeHtml(name) + '...">' + escapeHtml(entry.improvements || "") + '</textarea>' +
+                      '    </div>' +
+                      '  </div>' +
+                      '</div>';
+                  }).join("") +
+                  '</div>'
+                : "") +
+              '  <label>Observations du formateur (ensemble de l\'équipe)</label>' +
+              '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Cohésion, répartition des rôles, communication globale de l\'équipe...">' + escapeHtml(selected.observations || "") + "</textarea>"
+            );
           })() +
-
-          '  <label>Observations du formateur</label>' +
-          '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Attitude, gestion du stress, communication...">' + escapeHtml(selected.observations || "") + "</textarea>" +
-
-          '  <label>Actions réalisées complémentaires</label>' +
-          '  <textarea data-mes-field="actions" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Gestes techniques complémentaires hors Top Chrono...">' + escapeHtml(selected.actions || "") + "</textarea>" +
-
-          '  <div class="grid-2">' +
-          "    <div>" +
-          "      <label>Points positifs</label>" +
-          '      <textarea data-mes-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Acquis validés...">' + escapeHtml(selected.positives || "") + "</textarea>" +
-          "    </div>" +
-          "    <div>" +
-          "      <label>Points à reprendre</label>" +
-          '      <textarea data-mes-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Axes de progression...">' + escapeHtml(selected.improvements || "") + "</textarea>" +
-          "    </div>" +
-          "  </div>" +
-
-          "  <label>Éléments à restituer au débriefing</label>" +
-          '  <textarea data-mes-field="debrief" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Synthèse clé à partager avec le groupe...">' + escapeHtml(selected.debrief || "") + "</textarea>" +
 
           '  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
           '    <button type="button" class="btn btn-primary" data-action="copy-mes-summary" data-mes-id="' + escapeHtml(selected.id) + '">Copier le bilan</button>' +
@@ -3327,16 +3367,12 @@
           '<div class="grid-2">' +
           '  <div class="debrief-section">' +
           '    <div class="debrief-label" style="color:#86EFAC;">Points positifs</div>' +
-          '    <div class="debrief-val">' + escapeHtml(mes.positives || "—") + "</div>" +
+          '    <div class="debrief-val">' + escapeHtml(buildCombinedMesPositives(mes) || "—") + "</div>" +
           "  </div>" +
           '  <div class="debrief-section">' +
           '    <div class="debrief-label" style="color:#FCA5A5;">Points à reprendre</div>' +
-          '    <div class="debrief-val">' + escapeHtml(mes.improvements || "—") + "</div>" +
+          '    <div class="debrief-val">' + escapeHtml(buildCombinedMesImprovements(mes) || "—") + "</div>" +
           "  </div>" +
-          "</div>" +
-          '<div class="debrief-section">' +
-          '  <div class="debrief-label">Éléments à restituer au débriefing</div>' +
-          '  <div class="debrief-val">' + escapeHtml(mes.debrief || "—") + "</div>" +
           "</div>" +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">' +
           '  <button type="button" class="btn btn-success" style="flex:1;min-width:150px;" data-action="confirm-archive-mes" data-mes-id="' + escapeHtml(mes.id) + '">Archiver dans l\'historique</button>' +
@@ -4292,9 +4328,8 @@
               "Durée : " + formatDuration(getMesElapsedMs(mesC)),
               "Observations : " + (buildCombinedMesNotesWithIndividuals(mesC, mesC.observations) || "-"),
               "Actions réalisées & Tops Chronos :\n" + (buildCombinedMesActionsText(mesC) || "-"),
-              "Points positifs : " + (mesC.positives || "-"),
-              "Points à reprendre : " + (mesC.improvements || "-"),
-              "Débriefing : " + (mesC.debrief || "-")
+              "Points positifs :\n" + (buildCombinedMesPositives(mesC) || "-"),
+              "Points à reprendre :\n" + (buildCombinedMesImprovements(mesC) || "-")
             ].join("\n");
             if (navigator.clipboard) navigator.clipboard.writeText(txt);
             showToast("Bilan MES copié dans le presse-papiers");
@@ -4322,9 +4357,9 @@
               duration: formatDuration(getMesElapsedMs(mA)),
               observations: buildCombinedMesNotesWithIndividuals(mA, mA.observations),
               actions: buildCombinedMesActionsText(mA),
-              positives: mA.positives || "",
-              improvements: mA.improvements || "",
-              debrief: mA.debrief || "",
+              positives: buildCombinedMesPositives(mA),
+              improvements: buildCombinedMesImprovements(mA),
+              debrief: "",
               archivedAt: new Date().toLocaleDateString("fr-FR")
             });
             localState.activeMesList.splice(idxConfirmA, 1);
@@ -4527,13 +4562,14 @@
           return;
         }
 
-        if (e.target && e.target.getAttribute("data-mes-individual-note") === "1") {
+        var indField = e.target && e.target.getAttribute("data-mes-individual-field");
+        if (indField) {
           var mesIndId = e.target.getAttribute("data-mes-id");
           var lIdx = e.target.getAttribute("data-learner-idx");
           var mesInd = localState.activeMesList.find(function (m) { return m.id === mesIndId; });
           if (mesInd && lIdx !== null) {
-            var map = getMesIndividualNotes(mesInd);
-            map[String(lIdx)] = e.target.value;
+            var entry = getMesIndividualLearnerData(mesInd, lIdx);
+            entry[indField] = e.target.value;
             persistLocalOnly();
           }
           return;
