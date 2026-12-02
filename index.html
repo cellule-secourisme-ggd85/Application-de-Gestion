@@ -802,6 +802,30 @@
       color: #D8B4FE;
       margin-bottom: 5px;
     }
+    .scenario-list-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+    @media (min-width: 640px) {
+      .scenario-list-row {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+    }
+    .scenario-list-main {
+      min-width: 0;
+      flex: 1;
+    }
+    .scenario-list-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
     .debrief-label {
       font-size: 11px;
       font-weight: 800;
@@ -1904,6 +1928,36 @@
         return parts.join("\n");
       }
 
+      function getScenarioPlastronParts(sc) {
+        if (!sc) return { victim: "", witness: "" };
+        if (typeof sc.victimNotes === "string" || typeof sc.witnessNotes === "string") {
+          return {
+            victim: String(sc.victimNotes || "").trim(),
+            witness: String(sc.witnessNotes || "").trim()
+          };
+        }
+        var raw = String(sc.plastronNotes || "").trim();
+        if (!raw) return { victim: "", witness: "" };
+        var victimMatch = raw.match(/Victime\s*:\s*([\s\S]*?)(?=\n\s*Témoin\s*:|$)/i);
+        var witnessMatch = raw.match(/Témoin\s*:\s*([\s\S]*?)$/i);
+        if (victimMatch || witnessMatch) {
+          return {
+            victim: victimMatch ? victimMatch[1].trim() : "",
+            witness: witnessMatch ? witnessMatch[1].trim() : ""
+          };
+        }
+        return { victim: raw, witness: "" };
+      }
+
+      function buildCombinedPlastronNotes(victimText, witnessText) {
+        var v = String(victimText || "").trim();
+        var w = String(witnessText || "").trim();
+        var parts = [];
+        if (v) parts.push("Victime : " + v);
+        if (w) parts.push("Témoin : " + w);
+        return parts.join("\n");
+      }
+
       function getScenarioAllowedGroupSizes(sc) {
         if (!sc) return [1, 2, 3];
         if (Array.isArray(sc.allowedGroupSizes) && sc.allowedGroupSizes.length > 0) {
@@ -2934,25 +2988,28 @@
         filteredScenarios.forEach(function (sc) {
           var attachedIds = getScenarioStepIds(sc);
           var badgesHtml = attachedIds.length > 0
-            ? '<div style="margin-top:4px;">' +
+            ? '<div style="margin-top:6px;">' +
               attachedIds.map(function (kid) {
                 var ksObj = localState.keySteps.find(function (k) { return k.id === kid; });
                 return ksObj ? '<span class="topchrono-badge">' + escapeHtml(ksObj.label) + "</span>" : "";
               }).join("") +
               "</div>"
-            : '<div class="muted" style="margin-top:4px;font-size:11.5px;">Aucun Top Chrono rattaché</div>';
+            : '<div class="muted" style="margin-top:6px;font-size:11.5px;">Aucun Top Chrono rattaché</div>';
 
           var fmtLabel = getScenarioFormatLabel(sc);
+          var pParts = getScenarioPlastronParts(sc);
+          var plastronDisplay = buildCombinedPlastronNotes(pParts.victim, pParts.witness) || sc.plastronNotes || "";
           html +=
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);">' +
-            "  <div>" +
-            '    <span class="tag">' + escapeHtml(sc.course) + '</span> <span class="tag" style="background:var(--blue-soft);color:#93C5FD;">' + escapeHtml(fmtLabel) + "</span> <strong>" + escapeHtml(sc.title) + "</strong>" +
-            '    <div class="muted">' + escapeHtml(sc.context) + "</div>" +
-            (sc.equipment ? '<div class="muted" style="font-size:11.5px;margin-top:2px;"><strong>Matériel :</strong> ' + escapeHtml(sc.equipment) + "</div>" : "") +
-            (sc.plastronNotes ? '<div class="muted" style="font-size:11.5px;margin-top:2px;"><strong>Plastrons :</strong> ' + escapeHtml(sc.plastronNotes) + "</div>" : "") +
+            '<div class="scenario-list-row">' +
+            '  <div class="scenario-list-main">' +
+            '    <div><span class="tag">' + escapeHtml(sc.course) + '</span> <span class="tag" style="background:var(--blue-soft);color:#93C5FD;">' + escapeHtml(fmtLabel) + "</span></div>" +
+            '    <div style="margin-top:4px;"><strong>' + escapeHtml(sc.title) + "</strong></div>" +
+            '    <div class="muted" style="margin-top:3px;">' + escapeHtml(sc.context) + "</div>" +
+            (sc.equipment ? '<div class="muted" style="font-size:12px;margin-top:4px;"><strong style="color:#FDE047;">Matériel :</strong> ' + escapeHtml(sc.equipment) + "</div>" : "") +
+            (plastronDisplay ? '<div class="muted" style="font-size:12px;margin-top:4px;white-space:pre-line;"><strong style="color:#93C5FD;">Plastrons :</strong> ' + escapeHtml(plastronDisplay) + "</div>" : "") +
             badgesHtml +
             "  </div>" +
-            '  <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">' +
+            '  <div class="scenario-list-actions">' +
             '    <button type="button" class="btn btn-sm" data-action="open-scenario-modal" data-scenario-id="' + escapeHtml(sc.id) + '">Éditer</button>' +
             '    <button type="button" class="btn btn-sm btn-ghost" data-action="duplicate-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">Dupliquer</button>' +
             '    <button type="button" class="btn btn-sm btn-danger" data-action="delete-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">×</button>' +
@@ -3263,6 +3320,7 @@
         var initialSelectedIds = sc
           ? getScenarioStepIds(sc)
           : localState.keySteps.map(function (k) { return k.id; });
+        var pPartsModal = getScenarioPlastronParts(sc);
         var allowedSizes = getScenarioAllowedGroupSizes(sc);
         var binomeChecked = allowedSizes.indexOf(2) !== -1 ? " checked" : "";
         var trinomeChecked = allowedSizes.indexOf(3) !== -1 ? " checked" : "";
@@ -3297,8 +3355,10 @@
           '  <textarea id="sc-context" required>' + escapeHtml(sc ? sc.context : "") + "</textarea>" +
           "  <label>Matériel à prévoir</label>" +
           '  <textarea id="sc-equipment" placeholder="Ex: Mannequin QCPR, DAE formation, garrot tourniquet, couverture de survie...">' + escapeHtml(sc && sc.equipment ? sc.equipment : "") + "</textarea>" +
-          "  <label>Consignes plastrons (victime et témoin)</label>" +
-          '  <textarea id="sc-plastron" placeholder="Ex: Victime inconsciente qui ne respire pas ; témoin présent près du téléphone...">' + escapeHtml(sc && sc.plastronNotes ? sc.plastronNotes : "") + "</textarea>" +
+          '  <label style="color:#93C5FD;">Consignes plastrons — Victime</label>' +
+          '  <textarea id="sc-plastron-victim" placeholder="Ex: Attitude, position, symptômes, réactions de la victime...">' + escapeHtml(pPartsModal.victim) + "</textarea>" +
+          '  <label style="color:#93C5FD;">Consignes plastrons — Témoin</label>' +
+          '  <textarea id="sc-plastron-witness" placeholder="Ex: Ce que sait ou fait le témoin, rôle lors de l\'alerte...">' + escapeHtml(pPartsModal.witness) + "</textarea>" +
           '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
           '    <label style="margin:0;">Top Chrono associés à ce scénario</label>' +
           '    <div style="display:flex;gap:6px;">' +
@@ -4181,7 +4241,7 @@
               scenarioTitle: scPick ? scPick.title : "Mise en situation",
               scenarioContext: scPick ? scPick.context : "",
               scenarioEquipment: scPick && scPick.equipment ? scPick.equipment : "",
-              scenarioPlastron: scPick && scPick.plastronNotes ? scPick.plastronNotes : "",
+              scenarioPlastron: scPick ? (buildCombinedPlastronNotes(getScenarioPlastronParts(scPick).victim, getScenarioPlastronParts(scPick).witness) || scPick.plastronNotes || "") : "",
               targetMinutes: scPick && scPick.targetMinutes ? scPick.targetMinutes : "",
               selectedStepIds: scPick ? getScenarioStepIds(scPick) : localState.keySteps.map(function (k) { return k.id; }),
               elapsedMs: 0,
@@ -4216,7 +4276,7 @@
             scenarioTitle: scObj.title,
             scenarioContext: scObj.context,
             scenarioEquipment: scObj.equipment || "",
-            scenarioPlastron: scObj.plastronNotes || "",
+            scenarioPlastron: buildCombinedPlastronNotes(getScenarioPlastronParts(scObj).victim, getScenarioPlastronParts(scObj).witness) || scObj.plastronNotes || "",
             targetMinutes: scObj.targetMinutes || "",
             selectedStepIds: getScenarioStepIds(scObj),
             elapsedMs: 0,
@@ -5095,6 +5155,9 @@
             if (allowBinome) computedSizes.push(2);
             if (allowTrinome) computedSizes.push(3);
           }
+          var vNotesVal = document.getElementById("sc-plastron-victim") ? document.getElementById("sc-plastron-victim").value.trim() : "";
+          var wNotesVal = document.getElementById("sc-plastron-witness") ? document.getElementById("sc-plastron-witness").value.trim() : "";
+          var combinedPlastronVal = buildCombinedPlastronNotes(vNotesVal, wNotesVal);
           var scPayload = {
             id: editScId || uid("sc"),
             title: document.getElementById("sc-title").value.trim(),
@@ -5103,7 +5166,9 @@
             allowedGroupSizes: computedSizes,
             context: document.getElementById("sc-context").value.trim(),
             equipment: document.getElementById("sc-equipment") ? document.getElementById("sc-equipment").value.trim() : "",
-            plastronNotes: document.getElementById("sc-plastron") ? document.getElementById("sc-plastron").value.trim() : "",
+            victimNotes: vNotesVal,
+            witnessNotes: wNotesVal,
+            plastronNotes: combinedPlastronVal,
             targetMinutes: document.getElementById("sc-target-minutes") ? document.getElementById("sc-target-minutes").value.trim() : "",
             topChronoIds: checkedTopIds,
             customTopChronoEdited: true
