@@ -758,6 +758,50 @@
       padding: 10px 12px;
       margin-bottom: 10px;
     }
+    .brief-highlight-box {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 12px;
+    }
+    .brief-line-equip {
+      font-size: 13px;
+      color: #FDE047;
+      line-height: 1.45;
+    }
+    .brief-line-equip strong {
+      color: #FACC15;
+    }
+    .brief-line-plastron {
+      font-size: 13px;
+      color: #60A5FA;
+      line-height: 1.45;
+      margin-top: 7px;
+    }
+    .brief-line-plastron strong {
+      color: #93C5FD;
+    }
+    .individual-notes-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+    }
+    .individual-learner-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-top: 8px;
+    }
+    .individual-learner-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #D8B4FE;
+      margin-bottom: 5px;
+    }
     .debrief-label {
       font-size: 11px;
       font-weight: 800;
@@ -1767,24 +1811,78 @@
         return "En attente";
       }
 
-      function parseStampedActions(actionsText) {
-        if (!actionsText) return [];
-        return String(actionsText)
-          .split(/\r?\n/)
-          .map(function (line, idx) {
-            var trimmed = line.trim();
-            if (!trimmed) return null;
-            var m = trimmed.match(/^\[(\d{1,3}:\d{2})\]\s*(.+)$/);
-            if (m) {
-              return { index: idx, raw: trimmed, time: m[1], label: m[2] };
-            }
-            return { index: idx, raw: trimmed, time: "", label: trimmed };
-          })
-          .filter(Boolean);
+      function isTeamMes(mes) {
+        if (!mes) return false;
+        var count = Array.isArray(mes.learners) ? mes.learners.length : 0;
+        if (count >= 2) return true;
+        var fmt = String(mes.format || "").toLowerCase();
+        return fmt.indexOf("binôme") !== -1 || fmt.indexOf("binome") !== -1 || fmt.indexOf("trinôme") !== -1 || fmt.indexOf("trinome") !== -1;
       }
 
-      function rebuildActionsText(lines) {
-        return (lines || []).map(function (l) { return String(l || "").trim(); }).filter(Boolean).join("\n");
+      function getMesIndividualNotes(mes) {
+        if (!mes) return {};
+        if (!mes.individualNotes || typeof mes.individualNotes !== "object") {
+          mes.individualNotes = {};
+        }
+        return mes.individualNotes;
+      }
+
+      function buildCombinedMesNotesWithIndividuals(mes, baseText) {
+        var cleanBase = String(baseText || "").trim();
+        if (!isTeamMes(mes)) return cleanBase;
+        var learners = Array.isArray(mes.learners) ? mes.learners : [];
+        var indMap = getMesIndividualNotes(mes);
+        var lines = [];
+        learners.forEach(function (name, idx) {
+          var key = String(idx);
+          var note = String((indMap && indMap[key]) || "").trim();
+          if (note) {
+            lines.push("- " + name + " : " + note);
+          }
+        });
+        if (lines.length === 0) return cleanBase;
+        var indBlock = "Annotations individuelles :
+" + lines.join("
+");
+        return cleanBase ? (cleanBase + "
+
+" + indBlock) : indBlock;
+      }
+
+      function getMesStampedTops(mes) {
+        if (!mes) return [];
+        if (Array.isArray(mes.stampedTops)) return mes.stampedTops;
+        var migrated = [];
+        var remaining = [];
+        String(mes.actions || "")
+          .split(/\r?\n/)
+          .forEach(function (line) {
+            var trimmed = line.trim();
+            if (!trimmed) return;
+            var m = trimmed.match(/^\[(\d{1,3}:\d{2})\]\s*(.+)$/);
+            if (m) {
+              migrated.push({ id: uid("top"), time: m[1], label: m[2] });
+            } else {
+              remaining.push(trimmed);
+            }
+          });
+        mes.stampedTops = migrated;
+        mes.actions = remaining.join("\n");
+        return mes.stampedTops;
+      }
+
+      function buildCombinedMesActionsText(mes) {
+        if (!mes) return "";
+        var tops = getMesStampedTops(mes).map(function (t) {
+          var cleanT = String(t.time || "").replace(/^\[|\]$/g, "").trim();
+          var cleanL = String(t.label || "").trim();
+          return cleanT ? ("[" + cleanT + "] " + cleanL) : cleanL;
+        }).filter(Boolean);
+        var freeNotes = String(mes.actions || "").trim();
+        var parts = [];
+        if (tops.length > 0) parts.push(tops.join("\n"));
+        if (freeNotes) parts.push(freeNotes);
+        return parts.join("\n");
       }
 
       function getScenarioAllowedGroupSizes(sc) {
@@ -1826,7 +1924,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-      function showToast(msg) {
+            function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2546,11 +2644,15 @@
           "    </div>" +
           "  </div>" +
           '  <div class="muted" style="background:var(--bg-input);padding:9px;border-radius:8px;margin-bottom:10px;">' + escapeHtml(selected.scenarioContext || "") + "</div>" +
-          (selected.scenarioEquipment
-            ? '<div class="debrief-section" style="margin-bottom:10px;"><div class="debrief-label">Matériel à prévoir</div><div class="debrief-val">' + escapeHtml(selected.scenarioEquipment) + "</div></div>"
-            : "") +
-          (selected.scenarioPlastron
-            ? '<div class="debrief-section" style="margin-bottom:12px;"><div class="debrief-label">Consignes plastrons (victime et témoin)</div><div class="debrief-val">' + escapeHtml(selected.scenarioPlastron) + "</div></div>"
+          ((selected.scenarioEquipment || selected.scenarioPlastron)
+            ? '<div class="brief-highlight-box">' +
+              (selected.scenarioEquipment
+                ? '<div class="brief-line-equip"><strong>Matériel à prévoir :</strong> ' + escapeHtml(selected.scenarioEquipment) + "</div>"
+                : "") +
+              (selected.scenarioPlastron
+                ? '<div class="brief-line-plastron"><strong>Consignes plastrons (victime et témoin) :</strong> ' + escapeHtml(selected.scenarioPlastron) + "</div>"
+                : "") +
+              "</div>"
             : "") +
 
           '  <h4 style="margin:0 0 8px;font-size:14px;color:var(--gold);">Notes & Débriefing (Chronomètre intégré)</h4>' +
@@ -2576,26 +2678,44 @@
             return '<div><span class="target-badge' + (reached ? " reached" : "") + '" data-target-badge="' + escapeHtml(selected.id) + '">' + escapeHtml(txtBadge) + "</span></div>";
           })() +
           (function () {
-            var stamped = parseStampedActions(selected.actions);
+            var stamped = getMesStampedTops(selected);
             if (!stamped.length) return "";
             return '<div class="stamped-tops-bar">' +
-              stamped.map(function (sp) {
+              stamped.map(function (sp, idx) {
                 var pillLabel = sp.time ? ("[" + sp.time + "] " + sp.label) : sp.label;
                 return '<span class="stamped-pill">' +
                   '<span>' + escapeHtml(pillLabel) + '</span>' +
-                  '<button type="button" class="stamped-pill-btn" data-action="edit-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-line-idx="' + sp.index + '" title="Modifier ce Top">✎</button>' +
-                  '<button type="button" class="stamped-pill-del" data-action="delete-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-line-idx="' + sp.index + '" title="Supprimer ce Top">×</button>' +
+                  '<button type="button" class="stamped-pill-btn" data-action="edit-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-top-idx="' + idx + '" title="Modifier ce Top">✎</button>' +
+                  '<button type="button" class="stamped-pill-del" data-action="delete-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-top-idx="' + idx + '" title="Supprimer ce Top">×</button>' +
                   '</span>';
               }).join("") +
               '</div>';
           })() +
           "  </div>" +
 
+          (function () {
+            if (!isTeamMes(selected)) return "";
+            var learners = Array.isArray(selected.learners) ? selected.learners : [];
+            if (!learners.length) return "";
+            var indMap = getMesIndividualNotes(selected);
+            return '<div class="individual-notes-box">' +
+              '  <div style="font-size:12.5px;font-weight:800;color:#E9D5FF;">Annotations individuelles par apprenant (' + escapeHtml(selected.format || "Équipe") + ')</div>' +
+              '  <div class="muted" style="font-size:11.5px;">Remarques propres à chaque membre de l'équipe, reprises dans le débriefing et l'historique.</div>' +
+              learners.map(function (name, idx) {
+                var val = (indMap && indMap[String(idx)]) || "";
+                return '<div class="individual-learner-card">' +
+                  '  <div class="individual-learner-title">' + escapeHtml(name) + '</div>' +
+                  '  <textarea data-mes-individual-note="1" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Observation individuelle pour ' + escapeHtml(name) + '...">' + escapeHtml(val) + '</textarea>' +
+                  '</div>';
+              }).join("") +
+              '</div>';
+          })() +
+
           '  <label>Observations du formateur</label>' +
           '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Attitude, gestion du stress, communication...">' + escapeHtml(selected.observations || "") + "</textarea>" +
 
-          '  <label>Actions réalisées (horodatage Top Chrono inclus)</label>' +
-          '  <textarea data-mes-field="actions" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Gestes techniques effectués et chronologie...">' + escapeHtml(selected.actions || "") + "</textarea>" +
+          '  <label>Actions réalisées complémentaires</label>' +
+          '  <textarea data-mes-field="actions" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Gestes techniques complémentaires hors Top Chrono...">' + escapeHtml(selected.actions || "") + "</textarea>" +
 
           '  <div class="grid-2">' +
           "    <div>" +
@@ -3121,6 +3241,7 @@
           '    <option value="PSC"' + (sc && sc.course === "PSC" ? " selected" : "") + ">PSC</option>" +
           '    <option value="PSE"' + (sc && sc.course === "PSE" ? " selected" : "") + ">PSE</option>" +
           '    <option value="STGN1"' + (sc && sc.course === "STGN1" ? " selected" : "") + ">STGN1</option>" +
+          
           '    <option value="TOUS"' + (sc && sc.course === "TOUS" ? " selected" : "") + ">Toutes filières</option>" +
           "  </select>" +
           '  <label for="sc-target-minutes">Durée repère cible (minutes — optionnel)</label>' +
@@ -3201,11 +3322,11 @@
             : "") +
           '<div class="debrief-section">' +
           '  <div class="debrief-label">Tops Chronos & Actions réalisées</div>' +
-          '  <div class="debrief-val">' + escapeHtml(mes.actions || "Aucun Top Chrono ni action enregistrée.") + "</div>" +
+          '  <div class="debrief-val">' + escapeHtml(buildCombinedMesActionsText(mes) || "Aucun Top Chrono ni action enregistrée.") + "</div>" +
           "</div>" +
           '<div class="debrief-section">' +
           '  <div class="debrief-label">Observations du formateur</div>' +
-          '  <div class="debrief-val">' + escapeHtml(mes.observations || "Aucune observation saisie.") + "</div>" +
+          '  <div class="debrief-val">' + escapeHtml(buildCombinedMesNotesWithIndividuals(mes, mes.observations) || "Aucune observation saisie.") + "</div>" +
           "</div>" +
           '<div class="grid-2">' +
           '  <div class="debrief-section">' +
@@ -3339,20 +3460,19 @@
         win.document.close();
       }
 
-      function showEditStampedTopModal(mesId, lineIdx) {
+            function showEditStampedTopModal(mesId, topIdx) {
         var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
         if (!mes) return;
-        var lines = String(mes.actions || "").split(/\r?\n/);
-        var idx = parseInt(lineIdx, 10);
-        if (isNaN(idx) || idx < 0 || idx >= lines.length) return;
-        var currentLine = lines[idx].trim();
-        var m = currentLine.match(/^\[(\d{1,3}:\d{2})\]\s*(.+)$/);
-        var curTime = m ? m[1] : formatDuration(getMesElapsedMs(mes));
-        var curLabel = m ? m[2] : currentLine;
+        var tops = getMesStampedTops(mes);
+        var idx = parseInt(topIdx, 10);
+        if (isNaN(idx) || idx < 0 || idx >= tops.length) return;
+        var item = tops[idx];
+        var curTime = item.time || formatDuration(getMesElapsedMs(mes));
+        var curLabel = item.label || "";
 
         openModal(
           "Modifier le Top Chrono horodaté",
-          '<form id="edit-stamped-top-form" data-mes-id="' + escapeHtml(mesId) + '" data-line-idx="' + idx + '">' +
+          '<form id="edit-stamped-top-form" data-mes-id="' + escapeHtml(mesId) + '" data-top-idx="' + idx + '">' +
           '  <label for="stamped-top-time">Horodatage (mm:ss)</label>' +
           '  <input type="text" id="stamped-top-time" required value="' + escapeHtml(curTime) + '" placeholder="02:15" />' +
           '  <label for="stamped-top-label">Libellé du Top Chrono</label>' +
@@ -3880,6 +4000,8 @@
           mesRot.elapsedMs = 0;
           mesRot.running = false;
           mesRot.startedAt = null;
+          mesRot.stampedTops = [];
+          mesRot.individualNotes = {};
           mesRot.observations = "";
           mesRot.actions = "";
           mesRot.positives = "";
@@ -3892,18 +4014,17 @@
         }
 
         if (action === "edit-stamped-top") {
-          showEditStampedTopModal(target.getAttribute("data-mes-id"), target.getAttribute("data-line-idx"));
+          showEditStampedTopModal(target.getAttribute("data-mes-id"), target.getAttribute("data-top-idx"));
           return;
         }
 
         if (action === "delete-stamped-top") {
           var mesDelTop = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
-          var idxDelTop = parseInt(target.getAttribute("data-line-idx"), 10);
+          var idxDelTop = parseInt(target.getAttribute("data-top-idx"), 10);
           if (mesDelTop && !isNaN(idxDelTop)) {
-            var linesDel = String(mesDelTop.actions || "").split(/\r?\n/);
-            if (idxDelTop >= 0 && idxDelTop < linesDel.length) {
-              linesDel.splice(idxDelTop, 1);
-              mesDelTop.actions = rebuildActionsText(linesDel);
+            var topsDel = getMesStampedTops(mesDelTop);
+            if (idxDelTop >= 0 && idxDelTop < topsDel.length) {
+              topsDel.splice(idxDelTop, 1);
               persistLocalOnly();
               renderApp();
               showToast("Top Chrono retiré");
@@ -4034,6 +4155,8 @@
               elapsedMs: 0,
               running: false,
               startedAt: null,
+              stampedTops: [],
+              individualNotes: {},
               observations: "",
               actions: "",
               positives: "",
@@ -4067,6 +4190,8 @@
             elapsedMs: 0,
             running: false,
             startedAt: null,
+            stampedTops: [],
+            individualNotes: {},
             observations: "",
             actions: "",
             positives: "",
@@ -4120,11 +4245,13 @@
         if (action === "stamp-mes-step") {
           var mesS = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
           if (mesS) {
-            var stamp = "[" + formatDuration(getMesElapsedMs(mesS)) + "] " + target.getAttribute("data-step-label");
-            mesS.actions = (mesS.actions ? mesS.actions.trim() + "\n" : "") + stamp;
+            var stampTime = formatDuration(getMesElapsedMs(mesS));
+            var stampLabel = target.getAttribute("data-step-label") || "";
+            var topsList = getMesStampedTops(mesS);
+            topsList.push({ id: uid("top"), time: stampTime, label: stampLabel });
             persistLocalOnly();
             renderApp();
-            showToast("Top Chrono : " + stamp);
+            showToast("Top Chrono : [" + stampTime + "] " + stampLabel);
           }
           return;
         }
@@ -4167,8 +4294,8 @@
               "Scénario : " + mesC.scenarioTitle,
               "Apprenant(s) : " + ((mesC.learners || []).join(", ") || "N/C"),
               "Durée : " + formatDuration(getMesElapsedMs(mesC)),
-              "Observations : " + (mesC.observations || "-"),
-              "Actions réalisées :\n" + (mesC.actions || "-"),
+              "Observations : " + (buildCombinedMesNotesWithIndividuals(mesC, mesC.observations) || "-"),
+              "Actions réalisées & Tops Chronos :\n" + (buildCombinedMesActionsText(mesC) || "-"),
               "Points positifs : " + (mesC.positives || "-"),
               "Points à reprendre : " + (mesC.improvements || "-"),
               "Débriefing : " + (mesC.debrief || "-")
@@ -4197,8 +4324,8 @@
               scenarioContext: mA.scenarioContext || "",
               learners: (mA.learners || []).slice(),
               duration: formatDuration(getMesElapsedMs(mA)),
-              observations: mA.observations || "",
-              actions: mA.actions || "",
+              observations: buildCombinedMesNotesWithIndividuals(mA, mA.observations),
+              actions: buildCombinedMesActionsText(mA),
               positives: mA.positives || "",
               improvements: mA.improvements || "",
               debrief: mA.debrief || "",
@@ -4401,6 +4528,18 @@
           localState.scenarioSearchQuery = e.target.value;
           persistLocalOnly();
           renderApp();
+          return;
+        }
+
+        if (e.target && e.target.getAttribute("data-mes-individual-note") === "1") {
+          var mesIndId = e.target.getAttribute("data-mes-id");
+          var lIdx = e.target.getAttribute("data-learner-idx");
+          var mesInd = localState.activeMesList.find(function (m) { return m.id === mesIndId; });
+          if (mesInd && lIdx !== null) {
+            var map = getMesIndividualNotes(mesInd);
+            map[String(lIdx)] = e.target.value;
+            persistLocalOnly();
+          }
           return;
         }
 
@@ -4969,16 +5108,16 @@
 
         if (form.id === "edit-stamped-top-form") {
           var mIdTop = form.getAttribute("data-mes-id");
-          var idxTop = parseInt(form.getAttribute("data-line-idx"), 10);
+          var idxTop = parseInt(form.getAttribute("data-top-idx"), 10);
           var tVal = document.getElementById("stamped-top-time").value.trim();
           var lVal = document.getElementById("stamped-top-label").value.trim();
           var mesObjTop = localState.activeMesList.find(function (m) { return m.id === mIdTop; });
           if (mesObjTop && !isNaN(idxTop) && lVal) {
-            var linesTop = String(mesObjTop.actions || "").split(/\r?\n/);
-            if (idxTop >= 0 && idxTop < linesTop.length) {
+            var topsEdit = getMesStampedTops(mesObjTop);
+            if (idxTop >= 0 && idxTop < topsEdit.length) {
               var cleanT = tVal.replace(/^\[|\]$/g, "").trim();
-              linesTop[idxTop] = cleanT ? ("[" + cleanT + "] " + lVal) : lVal;
-              mesObjTop.actions = rebuildActionsText(linesTop);
+              topsEdit[idxTop].time = cleanT;
+              topsEdit[idxTop].label = lVal;
               closeModal();
               persistLocalOnly();
               renderApp();
