@@ -1997,7 +1997,7 @@
         return '<span class="role-badge req-status-pending">En attente</span>';
       }
 
-            function showToast(msg) {
+      function showToast(msg) {
         var el = document.getElementById("toast-box");
         if (!el) return;
         el.textContent = msg;
@@ -2782,11 +2782,11 @@
                 '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Attitude, gestion du stress, communication...">' + escapeHtml(selected.observations || "") + "</textarea>" +
                 '  <div class="grid-2">' +
                 "    <div>" +
-                "      <label>Points positifs</label>" +
+                '      <label style="color:#86EFAC;font-weight:800;">Points positifs</label>' +
                 '      <textarea data-mes-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Acquis validés...">' + escapeHtml(selected.positives || "") + "</textarea>" +
                 "    </div>" +
                 "    <div>" +
-                "      <label>Points à reprendre</label>" +
+                '      <label style="color:#FCA5A5;font-weight:800;">Points à améliorer</label>' +
                 '      <textarea data-mes-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Axes de progression...">' + escapeHtml(selected.improvements || "") + "</textarea>" +
                 "    </div>" +
                 "  </div>"
@@ -2804,11 +2804,11 @@
                       '  <div class="individual-learner-title">' + escapeHtml(name) + '</div>' +
                       '  <div class="grid-2">' +
                       '    <div>' +
-                      '      <label style="color:#86EFAC;">Points positifs</label>' +
+                      '      <label style="color:#86EFAC;font-weight:800;">Points positifs</label>' +
                       '      <textarea data-mes-individual-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Acquis validés pour ' + escapeHtml(name) + '...">' + escapeHtml(entry.positives || "") + '</textarea>' +
                       '    </div>' +
                       '    <div>' +
-                      '      <label style="color:#FCA5A5;">Points à reprendre</label>' +
+                      '      <label style="color:#FCA5A5;font-weight:800;">Points à améliorer</label>' +
                       '      <textarea data-mes-individual-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Axes de progression pour ' + escapeHtml(name) + '...">' + escapeHtml(entry.improvements || "") + '</textarea>' +
                       '    </div>' +
                       '  </div>' +
@@ -3575,7 +3575,7 @@
         win.document.close();
       }
 
-            function showEditStampedTopModal(mesId, topIdx) {
+      function showEditStampedTopModal(mesId, topIdx) {
         var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
         if (!mes) return;
         var tops = getMesStampedTops(mes);
