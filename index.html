@@ -1841,12 +1841,8 @@
           }
         });
         if (lines.length === 0) return cleanBase;
-        var indBlock = "Annotations individuelles :
-" + lines.join("
-");
-        return cleanBase ? (cleanBase + "
-
-" + indBlock) : indBlock;
+        var indBlock = "Annotations individuelles :\n" + lines.join("\n");
+        return cleanBase ? (cleanBase + "\n\n" + indBlock) : indBlock;
       }
 
       function getMesStampedTops(mes) {
