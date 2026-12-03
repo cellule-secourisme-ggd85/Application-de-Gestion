@@ -2330,6 +2330,8 @@
           ? escapeHtml((userRec && userRec.name) || (currentUser.user_metadata && currentUser.user_metadata.full_name) || currentUser.email)
           : escapeHtml(verifiedTrainer.email) + " (hors-ligne)";
 
+        var isConduiteMes = (localState.activeTab === "pedagogie" && localState.pedSubTab === "conduite");
+        
         var html =
           '<header class="app-header"' + (isConduiteMes ? ' style="position:static;"' : '') + '>' +
           '  <div class="header-inner">' +
