@@ -1289,7 +1289,6 @@
             balanceOddGroups: true,
             learners: []
           },
-          draftMesList: [],
           scenarioFilterCourse: "ALL",
           scenarioSearchQuery: "",
           scenarios: [
@@ -1878,6 +1877,2127 @@
 
       async function triggerEmailNotification(payload) {
         var hookUrl = sharedState.mailConfig && sharedState.mailConfig.webhookUrl ? sharedState.mailConfig.webhookUrl.trim() : "";
+        if (!hookUrl) return { sent: false, reason: "no_webhook" };
+        try {
+          var bodyObj = {
+            source: "cellule_secourisme_ggd85",
+            sender: (sharedState.mailConfig && sharedState.mailConfig.senderLabel) || "Cellule Secourisme GGD85",
+            event: payload.event,
+            to: payload.to || [],
+            subject: payload.subject || "",
+            message: payload.message || "",
+            meta: payload.meta || {},
+            timestamp: new Date().toISOString()
+          };
+          await fetch(hookUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(bodyObj)
+          });
+          return { sent: true };
+        } catch (err) {
+          return { sent: false, reason: err.message || "fetch_error" };
+        }
+      }
+
+      function getReservationDecisionLabel(status) {
+        if (status === "approved") return "Validée";
+        if (status === "rejected") return "Refusée";
+        return "En attente";
+      }
+
+      function isTeamMes(mes) {
+        if (!mes) return false;
+        var count = Array.isArray(mes.learners) ? mes.learners.length : 0;
+        if (count >= 2) return true;
+        var fmt = String(mes.format || "").toLowerCase();
+        return fmt.indexOf("binôme") !== -1 || fmt.indexOf("binome") !== -1 || fmt.indexOf("trinôme") !== -1 || fmt.indexOf("trinome") !== -1;
+      }
+
+      function getMesIndividualNotes(mes) {
+        if (!mes) return {};
+        if (!mes.individualNotes || typeof mes.individualNotes !== "object") {
+          mes.individualNotes = {};
+        }
+        return mes.individualNotes;
+      }
+
+      function getMesIndividualLearnerData(mes, idx) {
+        var indMap = getMesIndividualNotes(mes);
+        var raw = indMap[String(idx)];
+        if (typeof raw === "string") {
+          indMap[String(idx)] = { positives: raw, improvements: "" };
+        } else if (!raw || typeof raw !== "object") {
+          indMap[String(idx)] = { positives: "", improvements: "" };
+        }
+        return indMap[String(idx)];
+      }
+
+      function buildCombinedMesPositives(mes) {
+        if (!isTeamMes(mes)) return String(mes.positives || "").trim();
+        var learners = Array.isArray(mes.learners) ? mes.learners : [];
+        var lines = [];
+        learners.forEach(function (name, idx) {
+          var entry = getMesIndividualLearnerData(mes, idx);
+          var val = String(entry.positives || "").trim();
+          if (val) lines.push("- " + name + " : " + val);
+        });
+        if (lines.length > 0) return lines.join("\n");
+        return String(mes.positives || "").trim();
+      }
+
+      function buildCombinedMesImprovements(mes) {
+        if (!isTeamMes(mes)) return String(mes.improvements || "").trim();
+        var learners = Array.isArray(mes.learners) ? mes.learners : [];
+        var lines = [];
+        learners.forEach(function (name, idx) {
+          var entry = getMesIndividualLearnerData(mes, idx);
+          var val = String(entry.improvements || "").trim();
+          if (val) lines.push("- " + name + " : " + val);
+        });
+        if (lines.length > 0) return lines.join("\n");
+        return String(mes.improvements || "").trim();
+      }
+
+      function buildCombinedMesNotesWithIndividuals(mes, baseText) {
+        return String(baseText || "").trim();
+      }
+
+      function getMesStampedTops(mes) {
+        if (!mes) return [];
+        if (Array.isArray(mes.stampedTops)) return mes.stampedTops;
+        var migrated = [];
+        var remaining = [];
+        String(mes.actions || "")
+          .split(/\r?\n/)
+          .forEach(function (line) {
+            var trimmed = line.trim();
+            if (!trimmed) return;
+            var m = trimmed.match(/^\[(\d{1,3}:\d{2})\]\s*(.+)$/);
+            if (m) {
+              migrated.push({ id: uid("top"), time: m[1], label: m[2] });
+            } else {
+              remaining.push(trimmed);
+            }
+          });
+        mes.stampedTops = migrated;
+        mes.actions = remaining.join("\n");
+        return mes.stampedTops;
+      }
+
+      function buildCombinedMesActionsText(mes) {
+        if (!mes) return "";
+        var tops = getMesStampedTops(mes).map(function (t) {
+          var cleanT = String(t.time || "").replace(/^\[|\]$/g, "").trim();
+          var cleanL = String(t.label || "").trim();
+          return cleanT ? ("[" + cleanT + "] " + cleanL) : cleanL;
+        }).filter(Boolean);
+        var freeNotes = String(mes.actions || "").trim();
+        var parts = [];
+        if (tops.length > 0) parts.push(tops.join("\n"));
+        if (freeNotes) parts.push(freeNotes);
+        return parts.join("\n");
+      }
+
+      function getScenarioPlastronParts(sc) {
+        if (!sc) return { victim: "", witness: "" };
+        if (typeof sc.victimNotes === "string" || typeof sc.witnessNotes === "string") {
+          return {
+            victim: String(sc.victimNotes || "").trim(),
+            witness: String(sc.witnessNotes || "").trim()
+          };
+        }
+        var raw = String(sc.plastronNotes || "").trim();
+        if (!raw) return { victim: "", witness: "" };
+        var victimMatch = raw.match(/Victime\s*:\s*([\s\S]*?)(?=\n\s*Témoin\s*:|$)/i);
+        var witnessMatch = raw.match(/Témoin\s*:\s*([\s\S]*?)$/i);
+        if (victimMatch || witnessMatch) {
+          return {
+            victim: victimMatch ? victimMatch[1].trim() : "",
+            witness: witnessMatch ? witnessMatch[1].trim() : ""
+          };
+        }
+        return { victim: raw, witness: "" };
+      }
+
+      function buildCombinedPlastronNotes(victimText, witnessText) {
+        var v = String(victimText || "").trim();
+        var w = String(witnessText || "").trim();
+        var parts = [];
+        if (v) parts.push("Victime : " + v);
+        if (w) parts.push("Témoin : " + w);
+        return parts.join("\n");
+      }
+
+      function getScenarioAllowedGroupSizes(sc) {
+        if (!sc) return [1, 2, 3];
+        if (Array.isArray(sc.allowedGroupSizes) && sc.allowedGroupSizes.length > 0) {
+          return sc.allowedGroupSizes.slice();
+        }
+        return [1, 2, 3];
+      }
+
+      function matchesScenarioGroupSize(sc, groupSize) {
+        if (!groupSize || groupSize <= 1) return true;
+        var allowed = getScenarioAllowedGroupSizes(sc);
+        return allowed.indexOf(groupSize) !== -1;
+      }
+
+      function getScenarioFormatLabel(sc) {
+        var allowed = getScenarioAllowedGroupSizes(sc);
+        var hasBinome = allowed.indexOf(2) !== -1;
+        var hasTrinome = allowed.indexOf(3) !== -1;
+        if (hasBinome && hasTrinome) return "Binôme ou Trinôme";
+        if (hasBinome) return "Binôme uniquement";
+        if (hasTrinome) return "Trinôme uniquement";
+        return "Tous formats";
+      }
+
+      function getScenarioStepIds(scenario) {
+        if (!scenario || !Array.isArray(scenario.topChronoIds)) {
+          return localState.keySteps.map(function (k) { return k.id; });
+        }
+        return scenario.topChronoIds.filter(function (id) {
+          return localState.keySteps.some(function (k) { return k.id === id; });
+        });
+      }
+
+      function getReservationBadgeHtml(status) {
+        if (status === "approved") return '<span class="role-badge req-status-approved">Validée</span>';
+        if (status === "rejected") return '<span class="role-badge req-status-rejected">Refusée</span>';
+        return '<span class="role-badge req-status-pending">En attente</span>';
+      }
+
+            function showToast(msg) {
+        var el = document.getElementById("toast-box");
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(el._t);
+        el._t = setTimeout(function () {
+          el.classList.add("hidden");
+        }, 2800);
+      }
+
+      function getLogoMarkup() {
+        var logoSrc = (sharedState && sharedState.customLogoDataUrl) || (localState && localState.customLogoDataUrl) || "";
+        if (logoSrc) {
+          return '<img src="' + escapeHtml(logoSrc) + '" alt="Rondache GGD85" />';
+        }
+        return RONDACHE_SVG;
+      }
+
+      function setupPwaAssets() {
+        try {
+          var svgBlob = new Blob([RONDACHE_SVG], { type: "image/svg+xml;charset=utf-8" });
+          var url = URL.createObjectURL(svgBlob);
+          var img = new Image();
+          img.onload = function () {
+            var canvas = document.createElement("canvas");
+            canvas.width = 512;
+            canvas.height = 512;
+            var ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, 512, 512);
+            var pngUrl = localState.customLogoDataUrl || canvas.toDataURL("image/png");
+            URL.revokeObjectURL(url);
+
+            var fav = document.getElementById("dynamic-favicon");
+            var apple = document.getElementById("dynamic-apple-icon");
+            if (fav) fav.href = pngUrl;
+            if (apple) apple.href = pngUrl;
+
+            var manifest = {
+              name: "Cellule Secourisme GGD85",
+              short_name: "Secourisme 85",
+              start_url: "./",
+              display: "standalone",
+              background_color: "#090D16",
+              theme_color: "#0B1E3D",
+              icons: [
+                { src: pngUrl, sizes: "192x192", type: "image/png" },
+                { src: pngUrl, sizes: "512x512", type: "image/png" }
+              ]
+            };
+            var mEl = document.getElementById("dynamic-manifest");
+            if (mEl) {
+              mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+            }
+          };
+          img.src = url;
+        } catch (e) {}
+      }
+
+      function registerOfflineServiceWorker() {
+        if (!("serviceWorker" in navigator)) return;
+        try {
+          navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {});
+        } catch (e) {}
+      }
+
+      /* =====================================================================
+         6. CHRONOMÈTRES MES
+         ===================================================================== */
+      function getMesElapsedMs(mes) {
+        var base = mes.elapsedMs || 0;
+        if (mes.running && mes.startedAt) {
+          return base + (Date.now() - mes.startedAt);
+        }
+        return base;
+      }
+
+      function formatDuration(ms) {
+        var totalSec = Math.max(0, Math.floor(ms / 1000));
+        var mins = Math.floor(totalSec / 60);
+        var secs = totalSec % 60;
+        return (mins < 10 ? "0" : "") + mins + ":" + (secs < 10 ? "0" : "") + secs;
+      }
+
+      function parseDurationToSeconds(str) {
+        if (!str) return null;
+        var clean = String(str).replace(/^\[|\]$/g, "").trim();
+        var parts = clean.split(":");
+        if (parts.length !== 2) return null;
+        var m = parseInt(parts[0], 10);
+        var s = parseInt(parts[1], 10);
+        if (isNaN(m) || isNaN(s) || m < 0 || s < 0) return null;
+        return m * 60 + s;
+      }
+
+      function computeTopIntervalLabel(prevItem, curItem) {
+        if (!prevItem || !curItem || !prevItem.time || !curItem.time) return "";
+        var prevSec = parseDurationToSeconds(prevItem.time);
+        var curSec = parseDurationToSeconds(curItem.time);
+        if (prevSec === null || curSec === null) return "";
+        var diffSec = Math.max(0, curSec - prevSec);
+        return "+" + formatDuration(diffSec * 1000);
+      }
+
+      function triggerTargetReachedFeedback(mes) {
+        if (!mes) return;
+        if (mes.targetAlertVibrate !== false && navigator.vibrate) {
+          try { navigator.vibrate([180, 90, 180]); } catch (e) {}
+        }
+      }
+
+      setInterval(function () {
+        var displays = document.querySelectorAll("[data-mes-timer]");
+        if (!displays.length) return;
+        for (var i = 0; i < displays.length; i++) {
+          var id = displays[i].getAttribute("data-mes-timer");
+          var mes = localState.activeMesList.find(function (m) { return m.id === id; });
+          if (mes) {
+            var elapsedNow = getMesElapsedMs(mes);
+            displays[i].textContent = formatDuration(elapsedNow);
+            var tMin = parseInt(mes.targetMinutes, 10);
+            var tBadge = document.querySelector('[data-target-badge="' + id + '"]');
+            if (tBadge && tMin > 0) {
+              var reached = elapsedNow >= tMin * 60000;
+              tBadge.className = "target-badge" + (reached ? " reached" : "");
+              tBadge.textContent = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
+              var stickyBox = tBadge.closest(".chrono-sticky");
+              if (stickyBox) {
+                var flashEnabled = mes.targetAlertFlash !== false;
+                if (reached && flashEnabled) {
+                  stickyBox.classList.add("target-flash");
+                } else {
+                  stickyBox.classList.remove("target-flash");
+                }
+              }
+              if (reached && !mes._targetNotified) {
+                mes._targetNotified = true;
+                triggerTargetReachedFeedback(mes);
+              } else if (!reached) {
+                mes._targetNotified = false;
+              }
+            }
+          }
+        }
+      }, 250);
+
+      /* =====================================================================
+         7. ÉCRANS D'AUTHENTIFICATION, RÉCUPÉRATION & COMPTE SUSPENDU
+         ===================================================================== */
+      function renderPasswordRecoveryScreen() {
+        var isConduiteMes = (localState.activeTab === "pedagogie" && localState.pedSubTab === "conduite");
+        var root = document.getElementById("app-root");
+        root.innerHTML =
+          '<div class="auth-screen">' +
+          '  <div class="auth-card">' +
+          '    <div class="auth-logo">' + getLogoMarkup() + "</div>" +
+          '    <div style="text-align:center;margin-bottom:16px;">' +
+          '      <div class="brand-kicker">Cellule Secourisme GGD85</div>' +
+          '      <h1 style="margin:4px 0;font-size:19px;font-weight:900;">Nouveau mot de passe</h1>' +
+          '      <p class="muted" style="margin:0;">Choisissez un nouveau mot de passe d’au moins 6 caractères.</p>' +
+          "    </div>" +
+          '    <form id="supabase-new-password-form">' +
+          '      <label for="new-pass-1">Nouveau mot de passe</label>' +
+          '      <input type="password" id="new-pass-1" required minlength="6" placeholder="••••••••" autocomplete="new-password" />' +
+          '      <label for="new-pass-2">Confirmer le mot de passe</label>' +
+          '      <input type="password" id="new-pass-2" required minlength="6" placeholder="••••••••" autocomplete="new-password" />' +
+          '      <div id="recovery-error" class="alert-box hidden" style="margin-bottom:10px;"></div>' +
+          '      <button type="submit" class="btn btn-success" style="width:100%;padding:11px;">Enregistrer et accéder à l’application</button>' +
+          "    </form>" +
+          "  </div>" +
+          "</div>";
+      }
+
+      function renderSuspendedScreen() {
+        var root = document.getElementById("app-root");
+        root.innerHTML =
+          '<div class="auth-screen">' +
+          '  <div class="auth-card" style="text-align:center;">' +
+          '    <div class="auth-logo">' + getLogoMarkup() + "</div>" +
+          '    <div class="brand-kicker">Cellule Secourisme GGD85</div>' +
+          '    <h1 style="margin:6px 0 8px;font-size:19px;font-weight:900;color:#FCA5A5;">Accès suspendu</h1>' +
+          '    <p class="muted" style="margin:0 0 16px;">Le profil associé à <strong>' + escapeHtml(getCurrentEmail()) + "</strong> a été désactivé par l'administrateur de la cellule.</p>" +
+          '    <button type="button" class="btn btn-ghost" style="width:100%;" data-action="logout">Se déconnecter</button>' +
+          "  </div>" +
+          "</div>";
+      }
+
+      function renderAuthScreen() {
+        if (passwordRecoveryMode) {
+          renderPasswordRecoveryScreen();
+          return;
+        }
+
+        var root = document.getElementById("app-root");
+        var configured = isSupabaseConfigured();
+        var prefillEmail = verifiedTrainer && verifiedTrainer.email ? verifiedTrainer.email : "";
+
+        root.innerHTML =
+          '<div class="auth-screen">' +
+          '  <div class="auth-card">' +
+          '    <div class="auth-logo">' + getLogoMarkup() + "</div>" +
+          '    <div style="text-align:center;margin-bottom:16px;">' +
+          '      <div class="brand-kicker">Gendarmerie Nationale • Vendée 85</div>' +
+          '      <h1 style="margin:4px 0;font-size:20px;font-weight:900;">Cellule Secourisme GGD85</h1>' +
+          '      <p class="muted" style="margin:0;">Espace Formateurs — Accès réservé</p>' +
+          "    </div>" +
+          (configured
+            ? '<form id="supabase-login-form">' +
+              '  <label for="login-email">Adresse e-mail formateur</label>' +
+              '  <input type="email" id="login-email" required placeholder="prenom.nom@exemple.fr" autocomplete="email" value="' + escapeHtml(prefillEmail) + '" />' +
+              '  <label for="login-pass">Mot de passe</label>' +
+              '  <input type="password" id="login-pass" required placeholder="••••••••" autocomplete="current-password" />' +
+              '  <div id="login-error" class="alert-box hidden" style="margin-bottom:10px;"></div>' +
+              '  <div id="login-info" class="info-box hidden" style="margin-bottom:10px;"></div>' +
+              '  <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Se connecter</button>' +
+              '  <div style="text-align:center;margin-top:10px;">' +
+              '    <button type="button" data-action="forgot-password" style="background:none;border:none;color:#93C5FD;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;">Mot de passe oublié ?</button>' +
+              "  </div>" +
+              "</form>"
+            : '<div class="alert-box" style="background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.45);color:#FDE68A;margin-bottom:12px;">' +
+              "  <strong>Service d'authentification indisponible :</strong> vérifiez votre connexion réseau." +
+              "</div>") +
+          (verifiedTrainer
+            ? '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">' +
+              '  <button type="button" class="btn btn-ghost btn-sm" data-action="enter-offline-mode">Continuer en mode hors-ligne (' + escapeHtml(verifiedTrainer.email) + ")</button>" +
+              '  <span class="muted" style="text-align:center;font-size:11px;">Accès hors-ligne débloqué suite à votre précédente authentification sur cet appareil.</span>' +
+              "</div>"
+            : '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;">' +
+              '  <span class="muted" style="font-size:11.5px;">Une première connexion formateur en ligne est requise pour activer le mode hors-ligne sur cet appareil.</span>' +
+              "</div>") +
+          "  </div>" +
+          "</div>";
+      }
+
+      /* =====================================================================
+         8. RENDU PRINCIPAL DE L'APPLICATION
+         ===================================================================== */
+      function renderApp() {
+        if (passwordRecoveryMode) {
+          renderPasswordRecoveryScreen();
+          return;
+        }
+        if (!currentUser && (!offlineBypass || !verifiedTrainer)) {
+          renderAuthScreen();
+          return;
+        }
+        if (isUserSuspended()) {
+          renderSuspendedScreen();
+          return;
+        }
+
+        var root = document.getElementById("app-root");
+        var activeAlertsCount = sharedState.alerts.length;
+        var runningMesCount = localState.activeMesList.filter(function (m) { return m.running; }).length;
+        var currentRole = getCurrentRole();
+        var userRec = getCurrentUserRecord();
+
+        var userLabel = currentUser
+          ? escapeHtml((userRec && userRec.name) || (currentUser.user_metadata && currentUser.user_metadata.full_name) || currentUser.email)
+          : escapeHtml(verifiedTrainer.email) + " (hors-ligne)";
+
+        var html =
+          '<header class="app-header"' + (isConduiteMes ? ' style="position:static;"' : '') + '>' +
+          '  <div class="header-inner">' +
+          '    <div class="brand">' +
+          '      <div class="rondache-box">' + getLogoMarkup() + "</div>" +
+          '      <div class="brand-text">' +
+          '        <div class="brand-kicker">Gendarmerie Nationale • Vendée 85</div>' +
+          '        <div class="brand-title">Cellule Secourisme GGD85</div>' +
+          '        <div class="brand-sub">' +
+          '          <span id="header-sync-pill" class="sync-pill"><span class="sync-dot"></span><span>...</span></span>' +
+          "          " + getRoleBadgeHtml(currentRole) +
+          "          <span>" + userLabel + "</span>" +
+          "        </div>" +
+          "      </div>" +
+          "    </div>" +
+          '    <div class="header-actions">' +
+          (currentUser
+            ? '<button type="button" class="btn btn-sm btn-ghost" data-action="sync-now" title="Forcer la synchronisation">Sync</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-action="logout" title="Se déconnecter">Quitter</button>'
+            : '<button type="button" class="btn btn-sm btn-primary" data-action="exit-offline-mode" title="Revenir à la connexion en ligne">Reconnecter</button>') +
+          "    </div>" +
+          "  </div>" +
+          "</header>" +
+
+          '<nav class="desktop-nav">' +
+          '  <div class="desktop-nav-inner">' +
+          renderNavButton("lots", "Lots & matériel", activeAlertsCount > 0 ? '<span class="nav-badge badge-red">' + activeAlertsCount + "</span>" : "") +
+          renderNavButton("sites", "Sites", "") +
+          renderNavButton("pedagogie", "Pédagogie", runningMesCount > 0 ? '<span class="nav-badge badge-green">' + runningMesCount + "</span>" : "") +
+          renderNavButton("parametres", "Paramètres", "") +
+          "  </div>" +
+          "</nav>" +
+
+          '<main class="main-container">' +
+          renderActiveTabContent() +
+          "</main>" +
+
+          '<nav class="mobile-nav">' +
+          renderNavButton("lots", "Lots", activeAlertsCount > 0 ? '<span class="nav-badge badge-red">' + activeAlertsCount + "</span>" : "") +
+          renderNavButton("sites", "Sites", "") +
+          renderNavButton("pedagogie", "Pédagogie", runningMesCount > 0 ? '<span class="nav-badge badge-green">' + runningMesCount + "</span>" : "") +
+          renderNavButton("parametres", "Paramètres", "") +
+          "</nav>";
+
+        root.innerHTML = html;
+        updateSyncBadgeUI();
+      }
+
+      function renderNavButton(tabId, label, badgeHtml) {
+        var active = localState.activeTab === tabId ? " active" : "";
+        return (
+          '<button type="button" class="nav-btn' + active + '" data-action="switch-tab" data-tab="' + tabId + '">' +
+          "  <span>" + label + "</span>" +
+          badgeHtml +
+          "</button>"
+        );
+      }
+
+      function renderActiveTabContent() {
+        if (localState.activeTab === "lots") return renderLotsTab();
+        if (localState.activeTab === "sites") return renderSitesTab();
+        if (localState.activeTab === "pedagogie") return renderPedagogieTab();
+        return renderParametresTab();
+      }
+
+      /* =====================================================================
+         9. ONGLET 1 : LOTS & MATÉRIEL (DROITS DIFFÉRENCIÉS ADMIN / RÉFÉRENT / USER)
+         ===================================================================== */
+      function renderLotsTab() {
+        var alertsCount = sharedState.alerts.length;
+        var canEdit = canManageLotsAndSites();
+
+        var sectorSet = { "ALL": true };
+        sharedState.masterLots.forEach(function (m) {
+          if (m.sector) sectorSet[m.sector] = true;
+        });
+        var sectors = Object.keys(sectorSet);
+
+        var html =
+          '<div class="page-head">' +
+          "  <div>" +
+          '    <h2 class="page-title">Lots & matériel</h2>' +
+          '    <p class="page-desc">' +
+          (canEdit
+            ? "Gestion complète des lots, états opérationnels, réservations, inventaires et alertes."
+            : "Consultation de l'état des lots et signalement de consommables ou de casse.") +
+          "    </p>" +
+          "  </div>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          (canEdit ? '<button type="button" class="btn btn-primary" data-action="open-master-lot-modal">+ Nouveau lot principal</button>' : "") +
+          '    <button type="button" class="btn btn-danger" data-action="open-alert-modal">+ Signaler (Consommable / Casse)</button>' +
+          "  </div>" +
+          "</div>";
+
+        var myEmail = getCurrentEmail();
+        var myDecisionUpdates = (sharedState.reservationRequests || []).filter(function (req) {
+          return myEmail &&
+            (req.requesterEmail || "").toLowerCase().trim() === myEmail &&
+            req.decisionUpdatedAt &&
+            !req.seenByRequester;
+        });
+
+        if (myDecisionUpdates.length > 0) {
+          html +=
+            '<div class="user-notif-banner">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+            '    <strong style="color:#93C5FD;">Réponse à vos demandes de réservation (' + myDecisionUpdates.length + ")</strong>" +
+            '    <button type="button" class="btn btn-sm btn-ghost" data-action="dismiss-my-reservation-notices">Marquer comme lu</button>' +
+            "  </div>";
+          myDecisionUpdates.forEach(function (req) {
+            html +=
+              '<div class="alert-line" style="border-top:1px solid rgba(59,130,246,0.2);padding:6px 0;">' +
+              '  <div style="font-size:13px;">' +
+              "    <strong>" + escapeHtml(req.lotLabel) + "</strong> (" + escapeHtml(req.dateText) + ") — " +
+              getReservationBadgeHtml(req.status) +
+              (req.decisionNote ? ' <span class="muted">• ' + escapeHtml(req.decisionNote) + "</span>" : "") +
+              '    <span class="muted"> (par ' + escapeHtml(req.decidedBy || "Référent") + ")</span>" +
+              "  </div>" +
+              '  <button type="button" class="btn btn-sm btn-primary" data-action="ack-reservation-notice" data-req-id="' + escapeHtml(req.id) + '">OK</button>' +
+              "</div>";
+          });
+          html += "</div>";
+        }
+
+        var pendingRequests = (sharedState.reservationRequests || []).filter(function (req) {
+          return req.status === "pending";
+        });
+
+        if (canEdit && pendingRequests.length > 0) {
+          html +=
+            '<div class="card" style="border-color:rgba(59,130,246,0.5);background:rgba(30,58,138,0.16);">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+            '    <strong style="color:#93C5FD;">Demandes de réservation à traiter (' + pendingRequests.length + ")</strong>" +
+            '    <span class="muted">Référents & Admin</span>' +
+            "  </div>";
+          pendingRequests.forEach(function (req) {
+            html +=
+              '<div class="req-card">' +
+              '  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
+              "    <div>" +
+              "      <strong>" + escapeHtml(req.lotLabel) + "</strong> • Date : <strong>" + escapeHtml(req.dateText) + "</strong>" +
+              '      <div class="muted">Demandeur : <strong>' + escapeHtml(req.requesterName || req.requesterEmail) + "</strong> (" + escapeHtml(req.requesterEmail) + ")</div>" +
+              (req.notes ? '<div class="muted" style="margin-top:3px;">Précision : ' + escapeHtml(req.notes) + "</div>" : "") +
+              "    </div>" +
+              '    <div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '      <button type="button" class="btn btn-sm btn-success" data-action="decide-reservation" data-req-id="' + escapeHtml(req.id) + '" data-decision="approved">Valider</button>' +
+              '      <button type="button" class="btn btn-sm btn-amber" data-action="decide-reservation" data-req-id="' + escapeHtml(req.id) + '" data-decision="pending">En attente</button>' +
+              '      <button type="button" class="btn btn-sm btn-danger" data-action="decide-reservation" data-req-id="' + escapeHtml(req.id) + '" data-decision="rejected">Refuser</button>' +
+              "    </div>" +
+              "  </div>" +
+              "</div>";
+          });
+          html += "</div>";
+        }
+
+        if (alertsCount > 0) {
+          html +=
+            '<div class="card" style="border-color:rgba(239,68,68,0.5);background:rgba(127,29,29,0.2);">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+            '    <strong style="color:#FCA5A5;">Alertes matériel en cours (' + alertsCount + ")</strong>" +
+            '    <span class="muted">Partagé cellule</span>' +
+            "  </div>";
+          sharedState.alerts.forEach(function (al) {
+            html +=
+              '<div class="alert-line" style="border-top:1px solid rgba(239,68,68,0.2);padding:6px 0;">' +
+              '  <div style="font-size:13px;">' +
+              '    <span class="tag" style="background:rgba(239,68,68,0.25);color:#FECACA;">' + escapeHtml(al.type) + "</span> " +
+              "    <strong>" + escapeHtml(al.lotLabel) + "</strong> — " + escapeHtml(al.detail) +
+              '    <span class="muted"> (' + escapeHtml(al.author || "") + ")</span>" +
+              "  </div>" +
+              (canEdit
+                ? '<button type="button" class="btn btn-sm btn-success" data-action="resolve-alert" data-alert-id="' + escapeHtml(al.id) + '">Résolu</button>'
+                : '<span class="tag">En attente référent</span>') +
+              "</div>";
+          });
+          html += "</div>";
+        }
+
+        html += '<div class="filter-bar">';
+        sectors.forEach(function (sec) {
+          var label = sec === "ALL" ? "Tous les secteurs" : sec;
+          var active = localState.lotFilterSector === sec ? " active" : "";
+          html += '<button type="button" class="chip' + active + '" data-action="filter-sector" data-sector="' + escapeHtml(sec) + '">' + escapeHtml(label) + "</button>";
+        });
+        html +=
+          '<button type="button" class="chip chip-alert' + (localState.lotFilterAlertsOnly ? " active" : "") + '" data-action="toggle-filter-alerts">' +
+          "Alertes uniquement (" + alertsCount + ")" +
+          "</button>" +
+          "</div>";
+
+        if (sharedState.masterLots.length === 0) {
+          html +=
+            '<div class="card" style="text-align:center;padding:24px;">' +
+            '  <p class="muted" style="margin:0 0 12px;">Aucun lot configuré pour le moment.</p>' +
+            (canEdit ? '<button type="button" class="btn btn-primary" data-action="open-master-lot-modal">+ Créer un premier lot</button>' : "") +
+            "</div>";
+        }
+
+        sharedState.masterLots.forEach(function (mLot) {
+          if (localState.lotFilterSector !== "ALL" && mLot.sector !== localState.lotFilterSector) return;
+
+          var masterAlerts = sharedState.alerts.filter(function (a) { return a.masterId === mLot.id; });
+          if (localState.lotFilterAlertsOnly && masterAlerts.length === 0) return;
+
+          html +=
+            '<section class="master-lot">' +
+            '  <div class="master-header-bar">' +
+            '    <div class="master-toggle-area" data-action="toggle-master" data-master-id="' + escapeHtml(mLot.id) + '">' +
+            '      <span class="sector-pill">' + escapeHtml(mLot.sector || "SECTEUR") + "</span>" +
+            '      <span class="master-name">' + escapeHtml(mLot.name) + "</span>" +
+            (masterAlerts.length > 0 ? '<span class="nav-badge badge-red" style="position:static;">' + masterAlerts.length + " alerte(s)</span>" : "") +
+            '      <span class="muted">' + (mLot.expanded ? "▲" : "▼") + "</span>" +
+            "    </div>" +
+            (canEdit
+              ? '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+                '  <button type="button" class="btn btn-sm btn-primary" data-action="open-sublot-modal" data-master-id="' + escapeHtml(mLot.id) + '">+ Sous-lot</button>' +
+                '  <button type="button" class="btn btn-sm btn-ghost" data-action="open-master-lot-modal" data-master-id="' + escapeHtml(mLot.id) + '" title="Modifier le lot">Éditer</button>' +
+                '  <button type="button" class="btn btn-sm btn-danger" data-action="delete-master-lot" data-master-id="' + escapeHtml(mLot.id) + '" title="Supprimer ce lot">×</button>' +
+                "</div>"
+              : "") +
+            "  </div>";
+
+          if (mLot.expanded) {
+            html += '<div class="master-body">';
+            if (!mLot.sublots || mLot.sublots.length === 0) {
+              html +=
+                '<div style="text-align:center;padding:16px;">' +
+                '  <p class="muted" style="margin:0 0 10px;">Aucun sous-lot configuré dans ' + escapeHtml(mLot.name) + ".</p>" +
+                (canEdit ? '<button type="button" class="btn btn-sm btn-primary" data-action="open-sublot-modal" data-master-id="' + escapeHtml(mLot.id) + '">+ Ajouter un sous-lot</button>' : "") +
+                "</div>";
+            } else {
+              html += '<div class="sublot-grid">';
+              mLot.sublots.forEach(function (sub) {
+                var subAlerts = sharedState.alerts.filter(function (a) { return a.sublotId === sub.id; });
+                if (localState.lotFilterAlertsOnly && subAlerts.length === 0) return;
+
+                var okCount = (sub.items || []).filter(function (it) { return it.ok; }).length;
+                var totalCount = (sub.items || []).length;
+
+                html +=
+                  '<article class="sublot-card' + (subAlerts.length > 0 ? " has-alert" : "") + '">' +
+                  "  <div>" +
+                  '    <div class="sublot-top">' +
+                  '      <h3 class="sublot-title">' + escapeHtml(sub.name) + "</h3>" +
+                  '      <span class="tag">Inventaire : ' + okCount + "/" + totalCount + "</span>" +
+                  "    </div>" +
+                  '    <div class="status-row" style="margin-top:8px;">' +
+                  (canEdit
+                    ? '<button type="button" class="status-badge ' + (sub.ready ? "st-ready" : "st-incomplete") + '" data-action="toggle-sublot-ready" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '">' +
+                      (sub.ready ? "● Prêt à la formation" : "▲ Incomplet") +
+                      "</button>" +
+                      '<button type="button" class="status-badge st-avail" data-action="open-reservation-request" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '">Réserver</button>'
+                    : '<span class="status-badge readonly ' + (sub.ready ? "st-ready" : "st-incomplete") + '">' +
+                      (sub.ready ? "● Prêt à la formation" : "▲ Incomplet") +
+                      "</span>" +
+                      '<button type="button" class="status-badge st-avail" data-action="open-reservation-request" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '">Réserver</button>') +
+                  "    </div>" +
+                  (function () {
+                    var activeConfirmed = getActiveConfirmedReservations(sub);
+                    if (!activeConfirmed.length) return "";
+                    return '<div class="confirmed-res-list">' +
+                      activeConfirmed.map(function (cr) {
+                        return '<div class="confirmed-res-line">' +
+                          '<span>● Réservé : <strong>' + escapeHtml(cr.reservedBy || "Formateur") + '</strong> — ' + escapeHtml(formatDisplayDateFr(cr.dateText)) + (cr.notes ? ' (' + escapeHtml(cr.notes) + ')' : '') + '</span>' +
+                          (canEdit
+                            ? '<button type="button" class="btn-xs-cancel" data-action="cancel-confirmed-reservation" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '" data-cres-id="' + escapeHtml(cr.id) + '" title="Annuler cette réservation">Annuler</button>'
+                            : '') +
+                          '</div>';
+                      }).join("") +
+                      '</div>';
+                  })() +
+                  (subAlerts.length > 0
+                    ? '<div class="alert-box" style="margin-top:8px;">' +
+                      subAlerts.map(function (sa) {
+                        return '<div class="alert-line"><span><strong>' + escapeHtml(sa.type) + " :</strong> " + escapeHtml(sa.detail) + "</span>" +
+                               (canEdit ? '<button type="button" class="btn btn-sm btn-ghost" data-action="resolve-alert" data-alert-id="' + escapeHtml(sa.id) + '">OK</button>' : "") +
+                               "</div>";
+                      }).join("") +
+                      "</div>"
+                    : "") +
+                  "  </div>" +
+                  '  <div class="sublot-actions">' +
+                  '    <button type="button" class="btn btn-sm" data-action="open-inventory" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '">' + (canEdit ? "Inventaire" : "Voir inventaire") + "</button>" +
+                  '    <button type="button" class="btn btn-sm btn-ghost" data-action="open-alert-modal" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '">Signaler</button>' +
+                  (canEdit
+                    ? '<button type="button" class="btn btn-sm btn-ghost" data-action="open-sublot-modal" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '">Renommer</button>' +
+                      '<button type="button" class="btn btn-sm btn-danger" data-action="delete-sublot" data-master-id="' + escapeHtml(mLot.id) + '" data-sublot-id="' + escapeHtml(sub.id) + '" title="Supprimer le sous-lot">×</button>'
+                    : "") +
+                  "  </div>" +
+                  "</article>";
+              });
+              html += "</div>";
+            }
+            html += "</div>";
+          }
+          html += "</section>";
+        });
+
+        return html;
+      }
+
+      /* =====================================================================
+         10. ONGLET 2 : SITES DE FORMATION (LECTURE SEULE POUR UTILISATEURS)
+         ===================================================================== */
+      function renderSitesTab() {
+        var canEdit = canManageLotsAndSites();
+        var html =
+          '<div class="page-head">' +
+          "  <div>" +
+          '    <h2 class="page-title">Lieux de formation</h2>' +
+          '    <p class="page-desc">' +
+          (canEdit
+            ? "Logistique, récupération des clés, localisation des salles et stockage matériel."
+            : "Consultation des lieux de formation, accès et stockage matériel.") +
+          "    </p>" +
+          "  </div>" +
+          (canEdit ? '<button type="button" class="btn btn-primary" data-action="open-site-modal">+ Ajouter un site</button>' : "") +
+          "</div>";
+
+        sharedState.sites.forEach(function (site) {
+          html +=
+            '<div class="card">' +
+            '  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px;">' +
+            '    <h3 style="margin:0;font-size:17px;font-weight:800;">' + escapeHtml(site.name) + "</h3>" +
+            (canEdit
+              ? '<div style="display:flex;gap:6px;">' +
+                '  <button type="button" class="btn btn-sm" data-action="open-site-modal" data-site-id="' + escapeHtml(site.id) + '">Modifier</button>' +
+                '  <button type="button" class="btn btn-sm btn-danger" data-action="delete-site" data-site-id="' + escapeHtml(site.id) + '" title="Supprimer ce site">×</button>' +
+                "</div>"
+              : "") +
+            "  </div>" +
+            '  <div class="grid-2">' +
+            '    <div><span class="muted">Clés & accès :</span><br/><strong>' + escapeHtml(site.keys || "Non renseigné") + "</strong></div>" +
+            '    <div><span class="muted">Localisation salle :</span><br/><strong>' + escapeHtml(site.location || "Non renseigné") + "</strong></div>" +
+            '    <div><span class="muted">Stockage matériel :</span><br/><strong>' + escapeHtml(site.storage || "Non renseigné") + "</strong></div>" +
+            '    <div><span class="muted">Consignes :</span><br/><span>' + escapeHtml(site.notes || "—") + "</span></div>" +
+            "  </div>" +
+            "</div>";
+        });
+
+        return html;
+      }
+
+      /* =====================================================================
+         11. ONGLET 3 : PÉDAGOGIE (ACCESSIBLE À TOUS LES PROFILS ACTIFS)
+         ===================================================================== */
+      function renderPedagogieTab() {
+        var activeCount = localState.activeMesList.length;
+        var histCount = localState.mesHistory.length;
+
+        var html =
+          '<div class="page-head">' +
+          "  <div>" +
+          '    <h2 class="page-title">Pédagogie & Mises en situation</h2>' +
+          '    <p class="page-desc">Constitution des équipes, tirage aléatoire de scénarios et suivi chronométré.</p>' +
+          "  </div>" +
+          "</div>" +
+          '<div class="ped-subtabs">' +
+          '  <button type="button" class="ped-subtab' + (localState.pedSubTab === "session" ? " active" : "") + '" data-action="switch-ped-subtab" data-subtab="session">Session & Attribution</button>' +
+          '  <button type="button" class="ped-subtab' + (localState.pedSubTab === "conduite" ? " active" : "") + '" data-action="switch-ped-subtab" data-subtab="conduite">Conduite MES' + (activeCount > 0 ? '<span class="inline-pill">' + activeCount + "</span>" : "") + "</button>" +
+          '  <button type="button" class="ped-subtab' + (localState.pedSubTab === "historique" ? " active" : "") + '" data-action="switch-ped-subtab" data-subtab="historique">Historique' + (histCount > 0 ? '<span class="inline-pill">' + histCount + "</span>" : "") + "</button>" +
+          "</div>";
+
+        if (localState.pedSubTab === "session") return html + renderPedSessionSubtab();
+        if (localState.pedSubTab === "conduite") return html + renderPedConduiteSubtab();
+        return html + renderPedHistoriqueSubtab();
+      }
+
+      function getDefaultGroupSizeForCourse(courseType) {
+        return (courseType === "STGN1" || courseType === "PSE") ? 2 : 1;
+      }
+
+      function renderPedSessionSubtab() {
+        var sess = localState.session;
+        if (!sess.courseType || sess.courseType === "SST") {
+          sess.courseType = "PSC";
+        }
+        var supportsTeam = (sess.courseType === "STGN1" || sess.courseType === "PSE");
+        var curGroupSize = parseInt(sess.groupSize, 10);
+        if (curGroupSize !== 1 && curGroupSize !== 2) {
+          curGroupSize = getDefaultGroupSizeForCourse(sess.courseType);
+          sess.groupSize = curGroupSize;
+        }
+        if (!supportsTeam) {
+          curGroupSize = 1;
+          sess.groupSize = 1;
+          sess.trinomeEnabled = false;
+        }
+
+        var effectiveSize = (supportsTeam && sess.trinomeEnabled) ? 3 : curGroupSize;
+        var formatLabel = effectiveSize === 1 ? "Solo (1)" : (effectiveSize === 3 ? "Trinôme (3)" : "Binôme (2)");
+
+        var compatibleScenarios = localState.scenarios.filter(function (s) {
+          return s.course === sess.courseType || s.course === "TOUS";
+        });
+
+        var html =
+          '<div class="card">' +
+          '  <h3 style="margin:0 0 10px;font-size:16px;">1. Paramètres de la session</h3>' +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
+          '    <button type="button" class="chip' + (sess.courseType === "PSC" ? " active" : "") + '" data-action="set-course-type" data-course="PSC">PSC</button>' +
+          '    <button type="button" class="chip' + (sess.courseType === "PSE" ? " active" : "") + '" data-action="set-course-type" data-course="PSE">PSE</button>' +
+          '    <button type="button" class="chip' + (sess.courseType === "STGN1" ? " active" : "") + '" data-action="set-course-type" data-course="STGN1">STGN1</button>' +
+          "  </div>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">' +
+          '    <button type="button" class="chip' + (curGroupSize === 1 && !sess.trinomeEnabled ? " active" : "") + '" data-action="set-group-size" data-size="1">Solo</button>' +
+          '    <button type="button" class="chip' + (curGroupSize === 2 && !sess.trinomeEnabled ? " active" : "") + '" data-action="set-group-size" data-size="2">Binôme</button>' +
+          (supportsTeam
+            ? '<button type="button" class="chip' + (sess.trinomeEnabled ? " active" : "") + '" data-action="toggle-trinome">Option Trinôme : ' + (sess.trinomeEnabled ? "ACTIVÉE" : "Désactivée") + "</button>"
+            : "") +
+          "  </div>" +
+          '  <label for="learner-input">Ajouter des apprenants (un nom ou plusieurs séparés par virgule / retour à la ligne)</label>' +
+          '  <div style="display:flex;gap:8px;margin-bottom:10px;">' +
+          '    <input type="text" id="learner-input" placeholder="Ex: Gend. Martin, Gend. Bernard..." style="margin-bottom:0;" />' +
+          '    <button type="button" class="btn btn-primary" data-action="add-learners">Ajouter</button>' +
+          "  </div>";
+
+        if (sess.learners.length > 0) {
+          html += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">';
+          sess.learners.forEach(function (name, idx) {
+            html +=
+              '<span class="tag" style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;font-size:12.5px;">' +
+              escapeHtml(name) +
+              '<button type="button" data-action="remove-learner" data-idx="' + idx + '" style="background:none;border:none;color:#FCA5A5;cursor:pointer;font-weight:900;padding:0 2px;">×</button>' +
+              "</span>";
+          });
+          html += "</div>";
+        } else {
+          html += '<p class="muted" style="margin:0 0 12px;">Aucun apprenant saisi pour le moment.</p>';
+        }
+
+        html +=
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          '    <button type="button" class="btn btn-success" data-action="random-assign-mes">Attribuer aléatoirement en ' + formatLabel + "</button>" +
+          '    <button type="button" class="btn btn-primary" data-action="add-manual-draft-mes">+ Ajouter un atelier manuel</button>' +
+          (sess.learners.length > 0 ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear-learners">Vider la liste</button>' : "") +
+          "  </div>";
+
+        if (!Array.isArray(localState.draftMesList)) localState.draftMesList = [];
+        if (localState.draftMesList.length > 0) {
+          html += '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+            '    <strong style="color:var(--gold);">Équipes & scénarios préparés (' + localState.draftMesList.length + ')</strong>' +
+            '    <span class="muted">Ajustez les membres ou choisissez un scénario précis avant lancement</span>' +
+            '  </div>';
+
+          localState.draftMesList.forEach(function (dr, dIdx) {
+            var dLearners = Array.isArray(dr.learners) ? dr.learners : [];
+            var dFmt = dLearners.length <= 1 ? "Solo" : (dLearners.length === 2 ? "Binôme" : "Trinôme");
+            var scOptions = compatibleScenarios.map(function (scOpt) {
+              var sel = scOpt.id === dr.scenarioId ? " selected" : "";
+              return '<option value="' + escapeHtml(scOpt.id) + '"' + sel + '>' + escapeHtml(scOpt.title) + '</option>';
+            }).join("");
+
+            var availableToAdd = (sess.learners || []).filter(function (nm) {
+              return dLearners.indexOf(nm) === -1;
+            });
+
+            html += '<div class="draft-team-card">' +
+              '  <div class="draft-team-head">' +
+              '    <div><span class="sector-pill">' + escapeHtml(dFmt) + '</span> <strong>Atelier #' + (dIdx + 1) + '</strong></div>' +
+              '    <div style="display:flex;gap:6px;">' +
+              '      <button type="button" class="btn btn-sm btn-success" data-action="launch-single-draft-mes" data-draft-idx="' + dIdx + '">Lancer cet atelier</button>' +
+              '      <button type="button" class="btn btn-sm btn-danger" data-action="remove-draft-mes" data-draft-idx="' + dIdx + '">×</button>' +
+              '    </div>' +
+              '  </div>' +
+              '  <label>Scénario assigné</label>' +
+              '  <select data-action="change-draft-scenario" data-draft-idx="' + dIdx + '" style="margin-bottom:8px;">' + scOptions + '</select>';
+
+            if (dLearners.length === 0) {
+              html += '<div class="muted" style="margin-bottom:8px;">Aucun apprenant dans cet atelier.</div>';
+            } else {
+              dLearners.forEach(function (lName, lPos) {
+                var hasNextTeam = localState.draftMesList.length > 1;
+                html += '<div class="draft-slot-row">' +
+                  '  <span><strong>' + escapeHtml(lName) + '</strong></span>' +
+                  '  <div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+                  (hasNextTeam
+                    ? '<button type="button" class="btn btn-sm btn-ghost" data-action="permute-draft-learner" data-draft-idx="' + dIdx + '" data-slot-idx="' + lPos + '" title="Permuter avec l\'atelier suivant">⇄ Permuter</button>'
+                    : '') +
+                  '    <button type="button" class="btn btn-sm btn-ghost" data-action="remove-draft-learner" data-draft-idx="' + dIdx + '" data-slot-idx="' + lPos + '" title="Retirer de cet atelier">Retirer</button>' +
+                  '  </div>' +
+                  '</div>';
+              });
+            }
+
+            if (availableToAdd.length > 0 && dLearners.length < 3) {
+              html += '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;">' +
+                '  <select id="draft-add-learner-sel-' + dIdx + '" style="margin-bottom:0;padding:6px 8px;font-size:12.5px;">' +
+                availableToAdd.map(function (cand) {
+                  return '<option value="' + escapeHtml(cand) + '">+ Ajouter ' + escapeHtml(cand) + '</option>';
+                }).join("") +
+                '  </select>' +
+                '  <button type="button" class="btn btn-sm btn-primary" data-action="add-draft-learner" data-draft-idx="' + dIdx + '">Ajouter</button>' +
+                '</div>';
+            }
+
+            html += '</div>';
+          });
+
+          html += '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">' +
+            '  <button type="button" class="btn btn-success" data-action="launch-all-draft-mes">Lancer toutes ces MES en conduite (' + localState.draftMesList.length + ')</button>' +
+            '  <button type="button" class="btn btn-ghost btn-sm" data-action="clear-draft-mes">Effacer la préparation</button>' +
+            '</div></div>';
+        }
+
+        html += "</div>" +
+
+          '<div class="card">' +
+          '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">' +
+          '    <h3 style="margin:0;font-size:16px;">2. Scénarios disponibles (' + escapeHtml(sess.courseType) + ")</h3>" +
+          '    <button type="button" class="btn btn-sm btn-primary" data-action="open-scenario-modal">+ Créer un scénario</button>' +
+          "  </div>";
+
+        compatibleScenarios.forEach(function (sc) {
+          html +=
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border);">' +
+            "  <div>" +
+            "    <strong>" + escapeHtml(sc.title) + "</strong>" +
+            '    <div class="muted">' + escapeHtml(sc.context) + "</div>" +
+            "  </div>" +
+            '  <button type="button" class="btn btn-sm btn-primary" data-action="launch-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">Lancer</button>' +
+            "</div>";
+        });
+
+        html += "</div>";
+        return html;
+      }
+
+      function renderPedConduiteSubtab() {
+        if (localState.activeMesList.length === 0) {
+          return (
+            '<div class="card" style="text-align:center;padding:24px;">' +
+            '  <p class="muted" style="margin:0 0 12px;">Aucune mise en situation active.</p>' +
+            '  <button type="button" class="btn btn-primary" data-action="switch-ped-subtab" data-subtab="session">Créer ou attribuer une MES</button>' +
+            "</div>"
+          );
+        }
+
+        var selected = localState.activeMesList.find(function (m) { return m.id === localState.selectedMesId; }) || localState.activeMesList[0];
+        localState.selectedMesId = selected.id;
+
+        var html = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">';
+        localState.activeMesList.forEach(function (m, idx) {
+          var active = m.id === selected.id ? " active" : "";
+          var label = m.learners && m.learners.length ? m.learners.join(" + ") : "Atelier #" + (idx + 1);
+          html += '<button type="button" class="chip' + active + '" data-action="select-mes" data-mes-id="' + escapeHtml(m.id) + '">' + escapeHtml(label) + "</button>";
+        });
+        html += "</div>";
+
+        var elapsed = formatDuration(getMesElapsedMs(selected));
+        var chosenStepIds = selected.selectedStepIds || localState.keySteps.map(function (k) { return k.id; });
+        var activeSteps = chosenStepIds
+          .map(function (kid) {
+            return localState.keySteps.find(function (k) { return k.id === kid; });
+          })
+          .filter(Boolean);
+
+        html +=
+          '<div class="card">' +
+          '  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+          "    <div>" +
+          '      <span class="sector-pill">' + escapeHtml(selected.format || "MES") + "</span> " +
+          '      <strong style="font-size:16px;">' + escapeHtml(selected.scenarioTitle) + "</strong>" +
+          '      <div class="muted" style="margin-top:3px;">Apprenant(s) : <strong>' + escapeHtml((selected.learners || []).join(", ") || "Non attribué") + "</strong></div>" +
+          "    </div>" +
+          '    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
+          '      <button type="button" class="btn btn-sm btn-primary" data-action="rotate-mes-team" data-mes-id="' + escapeHtml(selected.id) + '">Rotation équipe</button>' +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="open-mes-steps-modal" data-mes-id="' + escapeHtml(selected.id) + '">Étapes chrono</button>' +
+          "    </div>" +
+          "  </div>" +
+          '  <div class="muted" style="background:var(--bg-input);padding:9px;border-radius:8px;margin-bottom:10px;">' + escapeHtml(selected.scenarioContext || "") + "</div>" +
+          ((selected.scenarioEquipment || selected.scenarioPlastron)
+            ? '<div class="brief-highlight-box">' +
+              (selected.scenarioEquipment
+                ? '<div class="brief-line-equip"><strong>Matériel à prévoir :</strong> ' + escapeHtml(selected.scenarioEquipment) + "</div>"
+                : "") +
+              (selected.scenarioPlastron
+                ? '<div class="brief-line-plastron"><strong>Consignes plastrons (victime et témoin) :</strong> ' + escapeHtml(selected.scenarioPlastron) + "</div>"
+                : "") +
+              "</div>"
+            : "") +
+
+          '  <h4 style="margin:0 0 8px;font-size:14px;color:var(--gold);">Notes & Débriefing (Chronomètre intégré)</h4>' +
+          '  <div class="chrono-sticky" style="top:10px;">' +
+          '    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+          '      <div class="chrono-display' + (selected.running ? " running" : "") + '" data-mes-timer="' + escapeHtml(selected.id) + '">' + elapsed + "</div>" +
+          '      <div style="display:flex;gap:7px;">' +
+          '        <button type="button" class="btn btn-sm ' + (selected.running ? "btn-amber" : "btn-success") + '" data-action="toggle-mes-timer" data-mes-id="' + escapeHtml(selected.id) + '">' + (selected.running ? "Pause" : "Démarrer") + "</button>" +
+          '        <button type="button" class="btn btn-sm btn-ghost" data-action="reset-mes-timer" data-mes-id="' + escapeHtml(selected.id) + '">RAZ</button>' +
+          "      </div>" +
+          "    </div>" +
+          (function () {
+            var stampedLabels = {};
+            getMesStampedTops(selected).forEach(function (sp) {
+              if (sp && sp.label) stampedLabels[String(sp.label).trim()] = true;
+            });
+            var availableSteps = activeSteps.filter(function (st) {
+              return !stampedLabels[String(st.label || "").trim()];
+            });
+            if (!availableSteps.length) return "";
+            return '<div class="top-chrono-grid">' +
+              availableSteps.map(function (st) {
+                return '<button type="button" class="top-btn" data-action="stamp-mes-step" data-mes-id="' + escapeHtml(selected.id) + '" data-step-label="' + escapeHtml(st.label) + '">+ ' + escapeHtml(st.label) + "</button>";
+              }).join("") +
+              "</div>";
+          })() +
+          (function () {
+            var tMin = parseInt(selected.targetMinutes, 10);
+            var flashOn = selected.targetAlertFlash !== false;
+            var vibOn = selected.targetAlertVibrate !== false;
+            var reached = (tMin > 0) && (getMesElapsedMs(selected) >= tMin * 60000);
+            var badgeHtml = "";
+            if (tMin > 0) {
+              var txtBadge = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
+              badgeHtml = '<span class="target-badge' + (reached ? " reached" : "") + '" data-target-badge="' + escapeHtml(selected.id) + '">' + escapeHtml(txtBadge) + "</span>";
+            }
+            return '<div class="target-alert-controls">' +
+              badgeHtml +
+              '<button type="button" class="target-toggle-btn' + (flashOn ? " on" : "") + '" data-action="toggle-target-flash" data-mes-id="' + escapeHtml(selected.id) + '">⚡ Flash visuel : ' + (flashOn ? "ON" : "OFF") + '</button>' +
+              '<button type="button" class="target-toggle-btn' + (vibOn ? " on" : "") + '" data-action="toggle-target-vibrate" data-mes-id="' + escapeHtml(selected.id) + '">📳 Vibration : ' + (vibOn ? "ON" : "OFF") + '</button>' +
+              '</div>';
+          })() +
+          (function () {
+            var stamped = getMesStampedTops(selected);
+            if (!stamped.length) return "";
+            return '<div class="stamped-tops-bar">' +
+              stamped.map(function (sp, idx) {
+                var pillLabel = sp.time ? ("[" + sp.time + "] " + sp.label) : sp.label;
+                var deltaLabel = idx > 0 ? computeTopIntervalLabel(stamped[idx - 1], sp) : "";
+                return '<span class="stamped-pill">' +
+                  '<span>' + escapeHtml(pillLabel) + '</span>' +
+                  (deltaLabel ? '<span class="step-delta-tag" title="Écart depuis le top précédent">' + escapeHtml(deltaLabel) + '</span>' : '') +
+                  '<button type="button" class="stamped-pill-btn" data-action="edit-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-top-idx="' + idx + '" title="Modifier ce Top">✎</button>' +
+                  '<button type="button" class="stamped-pill-del" data-action="delete-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-top-idx="' + idx + '" title="Supprimer ce Top">×</button>' +
+                  '</span>';
+              }).join("") +
+              '</div>';
+          })() +
+          "  </div>" +
+
+          (function () {
+            if (!isTeamMes(selected)) {
+              return (
+                '  <label>Observations du formateur</label>' +
+                '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Attitude, gestion du stress, communication...">' + escapeHtml(selected.observations || "") + "</textarea>" +
+                '  <div class="grid-2">' +
+                "    <div>" +
+                '      <label style="color:#86EFAC;font-weight:800;">Points positifs</label>' +
+                '      <textarea data-mes-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Acquis validés...">' + escapeHtml(selected.positives || "") + "</textarea>" +
+                "    </div>" +
+                "    <div>" +
+                '      <label style="color:#FCA5A5;font-weight:800;">Points à améliorer</label>' +
+                '      <textarea data-mes-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Axes de progression...">' + escapeHtml(selected.improvements || "") + "</textarea>" +
+                "    </div>" +
+                "  </div>"
+              );
+            }
+            var learners = Array.isArray(selected.learners) ? selected.learners : [];
+            return (
+              (learners.length > 0
+                ? '<div class="individual-notes-box">' +
+                  '  <div style="font-size:12.5px;font-weight:800;color:#E9D5FF;">Annotations individuelles par apprenant (' + escapeHtml(selected.format || "Équipe") + ')</div>' +
+                  '  <div class="muted" style="font-size:11.5px;">Points positifs et points à reprendre propres à chaque membre de l\'équipe.</div>' +
+                  learners.map(function (name, idx) {
+                    var entry = getMesIndividualLearnerData(selected, idx);
+                    return '<div class="individual-learner-card">' +
+                      '  <div class="individual-learner-title">' + escapeHtml(name) + '</div>' +
+                      '  <div class="grid-2">' +
+                      '    <div>' +
+                      '      <label style="color:#86EFAC;font-weight:800;">Points positifs</label>' +
+                      '      <textarea data-mes-individual-field="positives" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Acquis validés pour ' + escapeHtml(name) + '...">' + escapeHtml(entry.positives || "") + '</textarea>' +
+                      '    </div>' +
+                      '    <div>' +
+                      '      <label style="color:#FCA5A5;font-weight:800;">Points à améliorer</label>' +
+                      '      <textarea data-mes-individual-field="improvements" data-mes-id="' + escapeHtml(selected.id) + '" data-learner-idx="' + idx + '" style="margin-bottom:0;min-height:60px;" placeholder="Axes de progression pour ' + escapeHtml(name) + '...">' + escapeHtml(entry.improvements || "") + '</textarea>' +
+                      '    </div>' +
+                      '  </div>' +
+                      '</div>';
+                  }).join("") +
+                  '</div>'
+                : "") +
+              '  <label>Observations du formateur (ensemble de l\'équipe)</label>' +
+              '  <textarea data-mes-field="observations" data-mes-id="' + escapeHtml(selected.id) + '" placeholder="Cohésion, répartition des rôles, communication globale de l\'équipe...">' + escapeHtml(selected.observations || "") + "</textarea>"
+            );
+          })() +
+
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
+          '    <button type="button" class="btn btn-primary" data-action="copy-mes-summary" data-mes-id="' + escapeHtml(selected.id) + '">Copier le bilan</button>' +
+          '    <button type="button" class="btn btn-success" data-action="archive-mes" data-mes-id="' + escapeHtml(selected.id) + '">Clôturer & Archiver</button>' +
+          '    <button type="button" class="btn btn-danger btn-sm" data-action="delete-mes" data-mes-id="' + escapeHtml(selected.id) + '">Supprimer</button>' +
+          "  </div>" +
+          "</div>";
+
+        return html;
+      }
+
+      function renderPedHistoriqueSubtab() {
+        if (localState.mesHistory.length === 0) {
+          return '<div class="card"><p class="muted" style="margin:0;">Aucune mise en situation archivée.</p></div>';
+        }
+        var html =
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap;">' +
+          '  <span class="muted">' + localState.mesHistory.length + " mise(s) en situation archivée(s)</span>" +
+          '  <div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '    <button type="button" class="btn btn-sm btn-primary" data-action="open-export-history-pdf-modal">Exporter PDF (Sélection MES)</button>' +
+          '    <button type="button" class="btn btn-sm btn-danger" data-action="clear-mes-history">Effacer tout l\'historique</button>' +
+          "  </div>" +
+          "</div>";
+        localState.mesHistory.forEach(function (item) {
+          html +=
+            '<div class="card">' +
+            '  <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px;">' +
+            "    <div>" +
+            (item.format ? '<span class="sector-pill" style="margin-right:6px;">' + escapeHtml(item.format) + "</span>" : "") +
+            "      <strong>" + escapeHtml(item.scenarioTitle) + "</strong> (" + escapeHtml(item.duration || "00:00") + ")" +
+            '      <div class="muted" style="margin-top:3px;">Apprenant(s) : <strong>' + escapeHtml((item.learners || []).join(", ") || "N/C") + "</strong> • " + escapeHtml(item.archivedAt || "") + "</div>" +
+            "    </div>" +
+            '    <div style="display:flex;gap:6px;flex-shrink:0;">' +
+            '      <button type="button" class="btn btn-sm" data-action="copy-history-item" data-hist-id="' + escapeHtml(item.id) + '">Copier</button>' +
+            '      <button type="button" class="btn btn-sm btn-danger" data-action="delete-history-item" data-hist-id="' + escapeHtml(item.id) + '" title="Supprimer cette archive">×</button>' +
+            "    </div>" +
+            "  </div>" +
+            (item.actions
+              ? '<div class="debrief-section"><div class="debrief-label">Tops Chronos & Actions réalisées</div><div class="debrief-val">' + escapeHtml(item.actions) + "</div></div>"
+              : "") +
+            (item.observations
+              ? '<div class="debrief-section"><div class="debrief-label">Observations du formateur</div><div class="debrief-val">' + escapeHtml(item.observations) + "</div></div>"
+              : "") +
+            ((item.positives || item.improvements)
+              ? '<div class="grid-2">' +
+                (item.positives ? '<div class="debrief-section"><div class="debrief-label" style="color:#86EFAC;">Points positifs</div><div class="debrief-val">' + escapeHtml(item.positives) + "</div></div>" : "") +
+                (item.improvements ? '<div class="debrief-section"><div class="debrief-label" style="color:#FCA5A5;">Points à reprendre</div><div class="debrief-val">' + escapeHtml(item.improvements) + "</div></div>" : "") +
+                "</div>"
+              : "") +
+            (item.debrief
+              ? '<div class="debrief-section"><div class="debrief-label">Synthèse de débriefing</div><div class="debrief-val">' + escapeHtml(item.debrief) + "</div></div>"
+              : "") +
+            "</div>";
+        });
+        return html;
+      }
+
+      /* =====================================================================
+         12. ONGLET 4 : PARAMÈTRES (GESTION UTILISATEURS RÉSERVÉE À L'ADMIN)
+         ===================================================================== */
+      function renderParametresTab() {
+        var isAdmin = canManageUsers();
+        var currentRole = getCurrentRole();
+
+        var html =
+          '<div class="page-head">' +
+          "  <div>" +
+          '    <h2 class="page-title">Paramètres</h2>' +
+          '    <p class="page-desc">Session formateur, profils, identité visuelle, scénarios et étapes chronomètre.</p>' +
+          "  </div>" +
+          "</div>" +
+
+          '<div class="card">' +
+          '  <h3 style="margin:0 0 8px;font-size:16px;">Session & Statut</h3>' +
+          '  <p class="muted" style="margin:0 0 12px;">' +
+          (currentUser
+            ? "Connecté en tant que <strong>" + escapeHtml(currentUser.email) + "</strong> • Profil : <strong>" + getRoleLabel(currentRole) + "</strong>."
+            : "Mode hors-ligne actif pour <strong>" + escapeHtml(verifiedTrainer ? verifiedTrainer.email : "") + "</strong> • Profil : <strong>" + getRoleLabel(currentRole) + "</strong>.") +
+          (syncErrorMessage ? ' <span style="color:#FCA5A5;">(' + escapeHtml(syncErrorMessage) + ")</span>" : "") +
+          "  </p>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+          (currentUser
+            ? '<button type="button" class="btn btn-primary btn-sm" data-action="open-change-password-modal">Modifier mon mot de passe</button>' +
+              '<button type="button" class="btn btn-ghost" data-action="logout">Se déconnecter</button>'
+            : '<button type="button" class="btn btn-success" data-action="exit-offline-mode">Revenir à la connexion en ligne</button>') +
+          (verifiedTrainer
+            ? '<button type="button" class="btn btn-danger btn-sm" data-action="forget-device">Oublier cet appareil</button>'
+            : "") +
+          "  </div>" +
+          "</div>";
+
+        if (isAdmin) {
+          html +=
+            '<div class="card" style="border-color:rgba(234,179,8,0.4);">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+            '    <div>' +
+            '      <h3 style="margin:0;font-size:16px;color:var(--gold);">Gestion des profils & habilitations (' + (sharedState.users || []).length + ")</h3>" +
+            '      <p class="muted" style="margin:3px 0 0;">Définissez le rôle de chaque formateur ici, puis créez ou supprimez l’identifiant correspondant dans <strong>Supabase → Authentication → Users</strong>.</p>' +
+            "    </div>" +
+            '    <button type="button" class="btn btn-sm btn-primary" data-action="open-user-modal">+ Ajouter un profil</button>' +
+            "  </div>";
+
+          (sharedState.users || []).forEach(function (u) {
+            var isPrimary = (u.email || "").toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
+            var isActive = u.active !== false;
+            html +=
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border);flex-wrap:wrap;">' +
+              "  <div style=\"min-width:200px;\">" +
+              "    <strong>" + escapeHtml(u.name || u.email) + "</strong> " + getRoleBadgeHtml(u.role) +
+              (!isActive ? ' <span class="tag" style="background:var(--red-soft);color:#FCA5A5;">Suspendu</span>' : "") +
+              '    <div class="muted">' + escapeHtml(u.email) + "</div>" +
+              "  </div>" +
+              '  <div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '    <button type="button" class="btn btn-sm" data-action="open-user-modal" data-user-id="' + escapeHtml(u.id) + '">Modifier</button>' +
+              (!isPrimary
+                ? '<button type="button" class="btn btn-sm btn-danger" data-action="delete-user" data-user-id="' + escapeHtml(u.id) + '">Supprimer</button>'
+                : '<span class="tag">Admin principal</span>') +
+              "  </div>" +
+              "</div>";
+          });
+          html += "</div>";
+        }
+
+        var currentLogoUrl = (sharedState && sharedState.customLogoDataUrl) || (localState && localState.customLogoDataUrl) || "";
+        html +=
+          '<div class="card">' +
+          '  <h3 style="margin:0 0 8px;font-size:16px;">Rondache de la cellule</h3>' +
+          '  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">' +
+          '    <div class="rondache-box" style="width:68px;height:68px;">' + getLogoMarkup() + "</div>" +
+          (isAdmin
+            ? '    <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+              '      <label class="btn btn-sm btn-primary" style="margin:0;cursor:pointer;">Importer une photo<input type="file" id="logo-file-input" accept="image/*" class="hidden" /></label>' +
+              (currentLogoUrl ? '<button type="button" class="btn btn-sm btn-ghost" data-action="reset-logo">Restaurer SVG officiel</button>' : "") +
+              "    </div>"
+            : '    <span class="muted">Modification réservée à l’administrateur de la cellule.</span>') +
+          "  </div>" +
+          "</div>" +
+
+          '<div class="card">' +
+          '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">' +
+          '    <h3 style="margin:0;font-size:16px;">Mes scénarios MES (' + localState.scenarios.length + ")</h3>" +
+          '    <button type="button" class="btn btn-sm btn-primary" data-action="open-scenario-modal">+ Nouveau scénario</button>' +
+          "  </div>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
+          ["ALL", "PSC", "PSE", "STGN1"].map(function (fil) {
+            var fLabel = fil === "ALL" ? "Toutes filières" : fil;
+            var fAct = (localState.scenarioFilterCourse || "ALL") === fil ? " active" : "";
+            return '<button type="button" class="chip' + fAct + '" data-action="filter-scenario-course" data-course="' + fil + '">' + fLabel + "</button>";
+          }).join("") +
+          "  </div>" +
+          '  <input type="text" id="scenario-search-input" value="' + escapeHtml(localState.scenarioSearchQuery || "") + '" placeholder="Rechercher un scénario par mot-clé (titre, contexte, matériel, plastron)..." style="margin-bottom:10px;" />';
+
+        var fCourse = localState.scenarioFilterCourse || "ALL";
+        var qSearch = String(localState.scenarioSearchQuery || "").trim().toLowerCase();
+        var filteredScenarios = localState.scenarios.filter(function (sc) {
+          if (fCourse !== "ALL" && sc.course !== fCourse && sc.course !== "TOUS") return false;
+          if (qSearch) {
+            var hay = [sc.title || "", sc.course || "", sc.context || "", sc.equipment || "", sc.plastronNotes || ""].join(" ").toLowerCase();
+            if (hay.indexOf(qSearch) === -1) return false;
+          }
+          return true;
+        });
+        if (filteredScenarios.length === 0) {
+          html += '<p class="muted" style="margin:6px 0;">Aucun scénario ne correspond aux filtres sélectionnés.</p>';
+        }
+        filteredScenarios.forEach(function (sc) {
+          var attachedIds = getScenarioStepIds(sc);
+          var badgesHtml = attachedIds.length > 0
+            ? '<div style="margin-top:6px;">' +
+              attachedIds.map(function (kid) {
+                var ksObj = localState.keySteps.find(function (k) { return k.id === kid; });
+                return ksObj ? '<span class="topchrono-badge">' + escapeHtml(ksObj.label) + "</span>" : "";
+              }).join("") +
+              "</div>"
+            : '<div class="muted" style="margin-top:6px;font-size:11.5px;">Aucun Top Chrono rattaché</div>';
+
+          var fmtLabel = getScenarioFormatLabel(sc);
+          var pParts = getScenarioPlastronParts(sc);
+          var plastronDisplay = buildCombinedPlastronNotes(pParts.victim, pParts.witness) || sc.plastronNotes || "";
+          html +=
+            '<div class="scenario-list-row">' +
+            '  <div class="scenario-list-main">' +
+            '    <div><span class="tag">' + escapeHtml(sc.course) + '</span> <span class="tag" style="background:var(--blue-soft);color:#93C5FD;">' + escapeHtml(fmtLabel) + "</span></div>" +
+            '    <div style="margin-top:4px;"><strong>' + escapeHtml(sc.title) + "</strong></div>" +
+            '    <div class="muted" style="margin-top:3px;">' + escapeHtml(sc.context) + "</div>" +
+            (sc.equipment ? '<div class="muted" style="font-size:12px;margin-top:4px;"><strong style="color:#FDE047;">Matériel :</strong> ' + escapeHtml(sc.equipment) + "</div>" : "") +
+            (plastronDisplay ? '<div class="muted" style="font-size:12px;margin-top:4px;white-space:pre-line;"><strong style="color:#93C5FD;">Plastrons :</strong> ' + escapeHtml(plastronDisplay) + "</div>" : "") +
+            badgesHtml +
+            "  </div>" +
+            '  <div class="scenario-list-actions">' +
+            '    <button type="button" class="btn btn-sm" data-action="open-scenario-modal" data-scenario-id="' + escapeHtml(sc.id) + '">Éditer</button>' +
+            '    <button type="button" class="btn btn-sm btn-ghost" data-action="duplicate-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">Dupliquer</button>' +
+            '    <button type="button" class="btn btn-sm btn-danger" data-action="delete-scenario" data-scenario-id="' + escapeHtml(sc.id) + '">×</button>' +
+            "  </div>" +
+            "</div>";
+        });
+        html += "</div>" +
+
+          '<div class="card">' +
+          '  <h3 style="margin:0 0 8px;font-size:16px;">Étapes clés du chronomètre (Top Chrono)</h3>' +
+          '  <div style="display:flex;gap:8px;margin-bottom:10px;">' +
+          '    <input type="text" id="new-keystep-input" placeholder="Ex: Contrôle saignement..." style="margin-bottom:0;" />' +
+          '    <button type="button" class="btn btn-primary" data-action="add-keystep">Ajouter</button>' +
+          "  </div>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+          localState.keySteps.map(function (ks) {
+            return '<span class="tag" style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;">' +
+                   escapeHtml(ks.label) +
+                   '<button type="button" data-action="remove-keystep" data-ks-id="' + escapeHtml(ks.id) + '" style="background:none;border:none;color:#FCA5A5;cursor:pointer;font-weight:900;">×</button>' +
+                   "</span>";
+          }).join("") +
+          "  </div>" +
+          "</div>" +
+
+          (isAdmin
+            ? '<div class="card" style="border-color:rgba(59,130,246,0.4);">' +
+              '  <h3 style="margin:0 0 6px;font-size:16px;color:#93C5FD;">Notifications par e-mail automatiques</h3>' +
+              '  <p class="muted" style="margin:0 0 10px;">Configurez l’URL Webhook d’envoi d’e-mails (ex. Supabase Edge Function / Make / Zapier / Brevo) pour notifier automatiquement l’administrateur et les référents lors d’un signalement ou d’une demande de réservation, et notifier le demandeur lors d’une décision.</p>' +
+              '  <form id="mail-config-form">' +
+              "    <label>URL du Webhook d'envoi d'e-mail (HTTPS)</label>" +
+              '    <input type="url" id="mail-webhook-url" value="' + escapeHtml((sharedState.mailConfig && sharedState.mailConfig.webhookUrl) || "") + '" placeholder="https://..." />' +
+              "    <label>Nom d'expéditeur affiché</label>" +
+              '    <input type="text" id="mail-sender-label" value="' + escapeHtml((sharedState.mailConfig && sharedState.mailConfig.senderLabel) || "Cellule Secourisme GGD85") + '" />' +
+              '    <button type="submit" class="btn btn-sm btn-primary">Enregistrer la notification mail</button>' +
+              "  </form>" +
+              "</div>"
+            : "") +
+
+          '<div class="card">' +
+          '  <h3 style="margin:0 0 8px;font-size:16px;">Sauvegarde & Export</h3>' +
+          '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+          '    <button type="button" class="btn" data-action="export-json">Exporter sauvegarde JSON</button>' +
+          '    <label class="btn" style="margin:0;cursor:pointer;">Importer JSON<input type="file" id="import-json-input" accept="application/json" class="hidden" /></label>' +
+          '    <button type="button" class="btn btn-danger" data-action="reset-local-state" title="Restaurer les paramètres locaux d\'origine sans toucher aux données partagées">Réinitialiser</button>' +
+          "  </div>" +
+          '  <p class="muted" style="margin:8px 0 0;font-size:11.5px;">« Réinitialiser » restaure uniquement vos paramètres locaux (scénarios, Top Chrono, rondache, MES locales) sans modifier les données synchronisées de la cellule.</p>' +
+          "</div>";
+
+        return html;
+      }
+
+      /* =====================================================================
+         13. MODALES DYNAMIQUES
+         ===================================================================== */
+      function openModal(title, bodyHtml) {
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop" data-action="close-modal-backdrop">' +
+          '  <div class="modal-box" role="dialog" aria-modal="true">' +
+          '    <div class="modal-head">' +
+          '      <h3 class="modal-title">' + escapeHtml(title) + "</h3>" +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="close-modal">✕</button>' +
+          "    </div>" +
+          bodyHtml +
+          "  </div>" +
+          "</div>";
+      }
+
+      function closeModal() {
+        var root = document.getElementById("modal-root");
+        if (root) root.innerHTML = "";
+      }
+
+      function showChangePasswordModal() {
+        if (!currentUser || !currentUser.email) {
+          showToast("Connexion en ligne requise pour modifier le mot de passe");
+          return;
+        }
+        openModal(
+          "Modifier mon mot de passe",
+          '<form id="change-password-form">' +
+          '  <div class="muted" style="margin-bottom:10px;">Compte : <strong>' + escapeHtml(currentUser.email) + "</strong></div>" +
+          '  <label for="chg-old-pass">Ancien mot de passe</label>' +
+          '  <input type="password" id="chg-old-pass" required placeholder="••••••••" autocomplete="current-password" />' +
+          '  <label for="chg-new-pass-1">Nouveau mot de passe (6 caractères minimum)</label>' +
+          '  <input type="password" id="chg-new-pass-1" required minlength="6" placeholder="••••••••" autocomplete="new-password" />' +
+          '  <label for="chg-new-pass-2">Confirmer le nouveau mot de passe</label>' +
+          '  <input type="password" id="chg-new-pass-2" required minlength="6" placeholder="••••••••" autocomplete="new-password" />' +
+          '  <div id="chg-pass-error" class="alert-box hidden" style="margin-bottom:10px;"></div>' +
+          '  <button type="submit" id="chg-pass-submit-btn" class="btn btn-primary" style="width:100%;">Enregistrer le nouveau mot de passe</button>' +
+          "</form>"
+        );
+      }
+
+      function showUserModal(userId) {
+        if (!canManageUsers()) return;
+        var u = userId ? (sharedState.users || []).find(function (x) { return x.id === userId; }) : null;
+        var isPrimary = u && (u.email || "").toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
+
+        openModal(
+          u ? "Modifier le profil formateur" : "Ajouter un profil formateur",
+          '<form id="user-profile-form" data-user-id="' + escapeHtml(userId || "") + '">' +
+          "  <label>Grade & Nom affiché</label>" +
+          '  <input type="text" id="usr-name" required value="' + escapeHtml(u ? u.name : "") + '" placeholder="Ex: Gend. Dupont" />' +
+          "  <label>Adresse e-mail de connexion (identique à Supabase Auth)</label>" +
+          '  <input type="email" id="usr-email" required ' + (isPrimary ? "readonly " : "") + 'value="' + escapeHtml(u ? u.email : "") + '" placeholder="prenom.nom@exemple.fr" />' +
+          "  <label>Statut / Habilitation</label>" +
+          '  <select id="usr-role" ' + (isPrimary ? "disabled" : "") + ">" +
+          '    <option value="user"' + (!u || u.role === "user" ? " selected" : "") + ">Utilisateur (consultation lots/sites, signalement casse, pédagogie)</option>" +
+          '    <option value="referent"' + (u && u.role === "referent" ? " selected" : "") + ">Référent (gestion complète lots, inventaires, réservations, sites et pédagogie)</option>" +
+          '    <option value="admin"' + (u && u.role === "admin" ? " selected" : "") + ">Administrateur (accès complet + gestion des profils)</option>" +
+          "  </select>" +
+          (!isPrimary
+            ? '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">' +
+              '  <input type="checkbox" id="usr-active"' + (!u || u.active !== false ? " checked" : "") + ' style="width:auto;margin:0;" />' +
+              "  <span>Compte autorisé à accéder à l'application</span>" +
+              "</label>"
+            : '<input type="hidden" id="usr-active" value="1" />') +
+          '  <div class="muted" style="background:var(--bg-input);padding:9px;border-radius:8px;margin-bottom:12px;">' +
+          "    Rappel : pensez à créer ou supprimer le compte correspondant (e-mail + mot de passe) dans <strong>Supabase → Authentication → Users</strong>." +
+          "  </div>" +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le profil</button>' +
+          "</form>"
+        );
+      }
+
+      function showMasterLotModal(masterId) {
+        if (!canManageLotsAndSites()) return;
+        var mLot = masterId ? sharedState.masterLots.find(function (m) { return m.id === masterId; }) : null;
+        openModal(
+          mLot ? "Modifier le lot principal" : "Nouveau lot principal",
+          '<form id="master-lot-form" data-master-id="' + escapeHtml(masterId || "") + '">' +
+          "  <label>Nom du lot principal</label>" +
+          '  <input type="text" id="mlot-name" required value="' + escapeHtml(mLot ? mLot.name : "") + '" placeholder="Ex: Lot Fontenay-le-Comte" />' +
+          "  <label>Secteur / Étiquette filtre</label>" +
+          '  <input type="text" id="mlot-sector" required value="' + escapeHtml(mLot ? mLot.sector : "") + '" placeholder="Ex: FONTENAY, LRSY, LUÇON, RÉSERVE..." />' +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le lot</button>' +
+          "</form>"
+        );
+      }
+
+      function showSublotModal(masterId, sublotId) {
+        if (!canManageLotsAndSites()) return;
+        var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
+        if (!mLot) return;
+        var sub = sublotId ? (mLot.sublots || []).find(function (s) { return s.id === sublotId; }) : null;
+
+        openModal(
+          sub ? "Renommer le sous-lot" : "Ajouter un sous-lot dans " + mLot.name,
+          '<form id="sublot-form" data-master-id="' + escapeHtml(masterId) + '" data-sublot-id="' + escapeHtml(sublotId || "") + '">' +
+          "  <label>Nom du sous-lot</label>" +
+          '  <input type="text" id="sublot-name-input" required value="' + escapeHtml(sub ? sub.name : "") + '" placeholder="Ex: Lot PSC, Lot STGN1, Lot MES..." />' +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">' + (sub ? "Enregistrer" : "Créer le sous-lot") + "</button>" +
+          "</form>"
+        );
+      }
+
+      function showAlertModal(defaultMasterId, defaultSublotId) {
+        if (!sharedState.masterLots.length) {
+          showToast("Aucun lot disponible");
+          return;
+        }
+        var mId = defaultMasterId || sharedState.masterLots[0].id;
+        var masterOptions = sharedState.masterLots.map(function (m) {
+          return '<option value="' + escapeHtml(m.id) + '"' + (m.id === mId ? " selected" : "") + ">" + escapeHtml(m.name) + "</option>";
+        }).join("");
+
+        var currentMaster = sharedState.masterLots.find(function (m) { return m.id === mId; }) || sharedState.masterLots[0];
+        var subOptions = (currentMaster.sublots || []).map(function (s) {
+          return '<option value="' + escapeHtml(s.id) + '"' + (s.id === defaultSublotId ? " selected" : "") + ">" + escapeHtml(s.name) + "</option>";
+        }).join("");
+
+        openModal(
+          "Signaler un manque ou une casse",
+          '<form id="alert-form">' +
+          "  <label>Lot principal</label>" +
+          '  <select id="alert-master-select">' + masterOptions + "</select>" +
+          "  <label>Sous-lot concerné</label>" +
+          '  <select id="alert-sublot-select">' + (subOptions || '<option value="">Lot général</option>') + "</select>" +
+          "  <label>Nature du signalement</label>" +
+          '  <select id="alert-type-select">' +
+          '    <option value="Consommable à recompléter">Consommable à recompléter</option>' +
+          '    <option value="Casse / Matériel défectueux">Casse / Matériel défectueux</option>' +
+          "  </select>" +
+          "  <label>Détail du matériel manquant ou cassé</label>" +
+          '  <input type="text" id="alert-detail-input" required placeholder="Ex: 2 garrots entraînement HS, électrodes DAE..." />' +
+          '  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">' +
+          '    <input type="checkbox" id="alert-mark-incomplete" checked style="width:auto;margin:0;" />' +
+          "    <span>Passer le sous-lot en statut « Incomplet »</span>" +
+          "  </label>" +
+          '  <button type="submit" class="btn btn-danger" style="width:100%;">Enregistrer le signalement</button>' +
+          "</form>"
+        );
+      }
+
+      function showReservationModal(masterId, sublotId) {
+        if (isUserSuspended()) return;
+        var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
+        var sub = mLot && (mLot.sublots || []).find(function (s) { return s.id === sublotId; });
+        if (!sub) return;
+        var rec = getCurrentUserRecord();
+        var defaultAuthor = (rec && rec.name) || (currentUser && ((currentUser.user_metadata && currentUser.user_metadata.full_name) || currentUser.email)) || (verifiedTrainer ? verifiedTrainer.email : "");
+        var defaultEmail = getCurrentUserEmailExact();
+        var activeConfirmed = getActiveConfirmedReservations(sub);
+        var todayIso = getTodayIsoLocal();
+
+        var bookedSummaryHtml = activeConfirmed.length > 0
+          ? '<div class="alert-box" style="margin-bottom:11px;background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.4);color:#FDE68A;">' +
+            '  <strong>Dates déjà réservées pour ce sous-lot :</strong> ' +
+            activeConfirmed.map(function (cr) { return escapeHtml(formatDisplayDateFr(cr.dateText)); }).join(", ") +
+            "</div>"
+          : "";
+
+        openModal(
+          "Demande de réservation",
+          '<form id="reserve-request-form" data-master-id="' + escapeHtml(masterId) + '" data-sublot-id="' + escapeHtml(sublotId) + '">' +
+          '  <div class="muted" style="margin-bottom:10px;">Lot concerné : <strong>' + escapeHtml(mLot.name + " — " + sub.name) + "</strong></div>" +
+          bookedSummaryHtml +
+          "  <label>Demandeur</label>" +
+          '  <input type="text" id="res-req-by" required value="' + escapeHtml(defaultAuthor) + '" placeholder="Grade et nom" />' +
+          "  <label>Adresse e-mail de suivi</label>" +
+          '  <input type="email" id="res-req-email" required value="' + escapeHtml(defaultEmail) + '" placeholder="prenom.nom@exemple.fr" />' +
+          "  <label>Date souhaitée</label>" +
+          '  <input type="date" id="res-req-date" min="' + escapeHtml(todayIso) + '" required style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:8px;" />' +
+          '  <div id="res-req-date-error" class="alert-box hidden" style="margin-bottom:10px;"></div>' +
+          "  <label>Précision / Session (optionnel)</label>" +
+          '  <input type="text" id="res-req-notes" placeholder="Ex: Session PSC salle APL" />' +
+          '  <div class="muted" style="margin-bottom:12px;">La demande sera transmise aux référents et à l’administrateur sans modifier immédiatement le statut du lot.</div>' +
+          '  <button type="submit" id="res-req-submit-btn" class="btn btn-primary" style="width:100%;">Envoyer la demande de réservation</button>' +
+          "</form>"
+        );
+      }
+
+      function showInventoryModal(masterId, sublotId) {
+        var mLot = sharedState.masterLots.find(function (m) { return m.id === masterId; });
+        var sub = mLot && mLot.sublots.find(function (s) { return s.id === sublotId; });
+        if (!sub) return;
+        var canEdit = canManageLotsAndSites();
+
+        var itemsHtml = (sub.items || []).map(function (it, idx) {
+          return (
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);">' +
+            '  <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:' + (canEdit ? "pointer" : "default") + ';color:var(--text);">' +
+            '    <input type="checkbox" ' + (canEdit ? 'data-action="toggle-inv-item"' : "disabled") + ' data-master-id="' + escapeHtml(masterId) + '" data-sublot-id="' + escapeHtml(sublotId) + '" data-idx="' + idx + '"' + (it.ok ? " checked" : "") + ' style="width:auto;margin:0;" />' +
+            "    <span>" + escapeHtml(it.name) + " (×" + (it.qty || 1) + ")</span>" +
+            "  </label>" +
+            (canEdit
+              ? '<button type="button" class="btn btn-sm btn-ghost" data-action="delete-inv-item" data-master-id="' + escapeHtml(masterId) + '" data-sublot-id="' + escapeHtml(sublotId) + '" data-idx="' + idx + '">×</button>'
+              : "") +
+            "</div>"
+          );
+        }).join("");
+
+        openModal(
+          "Inventaire : " + mLot.name + " — " + sub.name,
+          (itemsHtml || '<p class="muted">Aucun article dans cet inventaire.</p>') +
+          (canEdit
+            ? '<form id="add-inv-form" data-master-id="' + escapeHtml(masterId) + '" data-sublot-id="' + escapeHtml(sublotId) + '" style="margin-top:14px;">' +
+              "  <label>Ajouter un matériel à la liste</label>" +
+              '  <div style="display:flex;gap:8px;">' +
+              '    <input type="text" id="inv-new-name" required placeholder="Désignation matériel..." style="margin-bottom:0;" />' +
+              '    <input type="text" id="inv-new-qty" value="1" style="width:64px;margin-bottom:0;text-align:center;" />' +
+              '    <button type="submit" class="btn btn-primary">+</button>' +
+              "  </div>" +
+              "</form>"
+            : '<div class="muted" style="margin-top:12px;">Consultation uniquement. Utilisez « Signaler » pour déclarer un manque ou une casse.</div>')
+        );
+      }
+
+      function showSiteModal(siteId) {
+        if (!canManageLotsAndSites()) return;
+        var site = siteId ? sharedState.sites.find(function (s) { return s.id === siteId; }) : null;
+        openModal(
+          site ? "Modifier le site" : "Nouveau lieu de formation",
+          '<form id="site-form" data-site-id="' + escapeHtml(siteId || "") + '">' +
+          "  <label>Nom du site</label>" +
+          '  <input type="text" id="site-name" required value="' + escapeHtml(site ? site.name : "") + '" />' +
+          "  <label>Récupération des clés / accès</label>" +
+          '  <input type="text" id="site-keys" value="' + escapeHtml(site ? site.keys : "") + '" />' +
+          "  <label>Localisation de la salle</label>" +
+          '  <input type="text" id="site-location" value="' + escapeHtml(site ? site.location : "") + '" />' +
+          "  <label>Stockage du matériel</label>" +
+          '  <input type="text" id="site-storage" value="' + escapeHtml(site ? site.storage : "") + '" />' +
+          "  <label>Notes logistiques (sans données sensibles)</label>" +
+          '  <textarea id="site-notes">' + escapeHtml(site ? site.notes : "") + "</textarea>" +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le site</button>' +
+          "</form>"
+        );
+      }
+
+      function renderScenarioTopChronoListHtml(selectedIds) {
+        if (!localState.keySteps || localState.keySteps.length === 0) {
+          return '<div class="muted">Aucun Top Chrono disponible. Utilisez « Nouveau Top rapide » ci-dessous.</div>';
+        }
+        return localState.keySteps.map(function (ks) {
+          var checked = selectedIds.indexOf(ks.id) !== -1 ? " checked" : "";
+          return (
+            '<label style="display:flex;align-items:center;gap:8px;padding:5px 0;margin:0;color:var(--text);cursor:pointer;">' +
+            '  <input type="checkbox" class="sc-topchrono-chk" value="' + escapeHtml(ks.id) + '"' + checked + ' style="width:auto;margin:0;" />' +
+            "  <span>" + escapeHtml(ks.label) + "</span>" +
+            "</label>"
+          );
+        }).join("");
+      }
+
+      function showScenarioModal(scenarioId) {
+        var sc = scenarioId ? localState.scenarios.find(function (s) { return s.id === scenarioId; }) : null;
+        var initialSelectedIds = sc
+          ? getScenarioStepIds(sc)
+          : localState.keySteps.map(function (k) { return k.id; });
+        var pPartsModal = getScenarioPlastronParts(sc);
+        var allowedSizes = getScenarioAllowedGroupSizes(sc);
+        var binomeChecked = allowedSizes.indexOf(2) !== -1 ? " checked" : "";
+        var trinomeChecked = allowedSizes.indexOf(3) !== -1 ? " checked" : "";
+
+        openModal(
+          sc ? "Modifier le scénario" : "Créer un scénario",
+          '<form id="scenario-form" data-scenario-id="' + escapeHtml(scenarioId || "") + '">' +
+          "  <label>Titre du scénario</label>" +
+          '  <input type="text" id="sc-title" required value="' + escapeHtml(sc ? sc.title : "") + '" />' +
+          "  <label>Formation / Filière</label>" +
+          '  <select id="sc-course">' +
+          '    <option value="PSC"' + (sc && sc.course === "PSC" ? " selected" : "") + ">PSC</option>" +
+          '    <option value="PSE"' + (sc && sc.course === "PSE" ? " selected" : "") + ">PSE</option>" +
+          '    <option value="STGN1"' + (sc && sc.course === "STGN1" ? " selected" : "") + ">STGN1</option>" +
+          
+          '    <option value="TOUS"' + (sc && sc.course === "TOUS" ? " selected" : "") + ">Toutes filières</option>" +
+          "  </select>" +
+          '  <label for="sc-target-minutes">Durée repère cible (minutes — optionnel)</label>' +
+          '  <input type="number" id="sc-target-minutes" min="1" max="240" value="' + escapeHtml(sc && sc.targetMinutes ? sc.targetMinutes : "") + '" placeholder="Ex: 6" style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:11px;" />' +
+          "  <label>Format d'équipe autorisé (si aucun ou les deux cochés : Binôme et Trinôme possibles)</label>" +
+          '  <div style="display:flex;flex-wrap:wrap;gap:14px;background:var(--bg-input);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:9px 11px;margin-bottom:11px;">' +
+          '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
+          '      <input type="checkbox" id="sc-allow-binome"' + binomeChecked + ' style="width:auto;margin:0;" />' +
+          "      <span>Binôme</span>" +
+          "    </label>" +
+          '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
+          '      <input type="checkbox" id="sc-allow-trinome"' + trinomeChecked + ' style="width:auto;margin:0;" />' +
+          "      <span>Trinôme</span>" +
+          "    </label>" +
+          "  </div>" +
+          "  <label>Contexte</label>" +
+          '  <textarea id="sc-context" required>' + escapeHtml(sc ? sc.context : "") + "</textarea>" +
+          "  <label>Matériel à prévoir</label>" +
+          '  <textarea id="sc-equipment" placeholder="Ex: Mannequin QCPR, DAE formation, garrot tourniquet, couverture de survie...">' + escapeHtml(sc && sc.equipment ? sc.equipment : "") + "</textarea>" +
+          '  <label style="color:#93C5FD;">Consignes plastrons — Victime</label>' +
+          '  <textarea id="sc-plastron-victim" placeholder="Ex: Attitude, position, symptômes, réactions de la victime...">' + escapeHtml(pPartsModal.victim) + "</textarea>" +
+          '  <label style="color:#93C5FD;">Consignes plastrons — Témoin</label>' +
+          '  <textarea id="sc-plastron-witness" placeholder="Ex: Ce que sait ou fait le témoin, rôle lors de l\'alerte...">' + escapeHtml(pPartsModal.witness) + "</textarea>" +
+          '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+          '    <label style="margin:0;">Top Chrono associés à ce scénario</label>' +
+          '    <div style="display:flex;gap:6px;">' +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="sc-check-all-tops">Tout cocher</button>' +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="sc-uncheck-all-tops">Aucun</button>' +
+          "    </div>" +
+          "  </div>" +
+          '  <div id="sc-topchrono-list" class="sc-steps-box">' +
+          renderScenarioTopChronoListHtml(initialSelectedIds) +
+          "  </div>" +
+          '  <label for="sc-quick-top-input">Nouveau Top rapide (ajouté à la liste globale et coché)</label>' +
+          '  <div style="display:flex;gap:8px;margin-bottom:14px;">' +
+          '    <input type="text" id="sc-quick-top-input" placeholder="Ex: Contrôle saignement..." style="margin-bottom:0;" />' +
+          '    <button type="button" class="btn btn-sm btn-primary" data-action="sc-add-quick-top">Ajouter</button>' +
+          "  </div>" +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le scénario</button>' +
+          "</form>"
+        );
+      }
+
+      function renderMesStepsChecklistHtml(chosenIds) {
+        return localState.keySteps.map(function (ks) {
+          var checked = chosenIds.indexOf(ks.id) !== -1 ? " checked" : "";
+          return (
+            '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;color:var(--text);cursor:pointer;">' +
+            '  <input type="checkbox" class="mes-step-chk" value="' + escapeHtml(ks.id) + '"' + checked + ' style="width:auto;margin:0;" />' +
+            "  <span>" + escapeHtml(ks.label) + "</span>" +
+            "</label>"
+          );
+        }).join("");
+      }
+
+      function showMesCloseDebriefModal(mesId) {
+        var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
+        if (!mes) return;
+
+        if (mes.running) {
+          mes.elapsedMs = getMesElapsedMs(mes);
+          mes.running = false;
+          mes.startedAt = null;
+          persistLocalOnly();
+          renderApp();
+        }
+
+        var durationStr = formatDuration(getMesElapsedMs(mes));
+        var learnersStr = (mes.learners || []).join(", ") || "Non attribué";
+
+        openModal(
+          "Récapitulatif & Débriefing de la MES",
+          '<div style="margin-bottom:12px;">' +
+          '  <span class="sector-pill">' + escapeHtml(mes.format || "MES") + "</span> " +
+          '  <strong style="font-size:16px;">' + escapeHtml(mes.scenarioTitle) + "</strong>" +
+          '  <div class="muted" style="margin-top:4px;">Apprenant(s) : <strong>' + escapeHtml(learnersStr) + "</strong> • Durée totale : <strong>" + escapeHtml(durationStr) + "</strong></div>" +
+          "</div>" +
+          (mes.scenarioContext
+            ? '<div class="debrief-section"><div class="debrief-label">Contexte du scénario</div><div class="debrief-val" style="color:var(--text-muted);">' + escapeHtml(mes.scenarioContext) + "</div></div>"
+            : "") +
+          '<div class="debrief-section">' +
+          '  <div class="debrief-label">Tops Chronos & Actions réalisées</div>' +
+          '  <div class="debrief-val">' + escapeHtml(buildCombinedMesActionsText(mes) || "Aucun Top Chrono ni action enregistrée.") + "</div>" +
+          "</div>" +
+          '<div class="debrief-section">' +
+          '  <div class="debrief-label">Observations du formateur</div>' +
+          '  <div class="debrief-val">' + escapeHtml(buildCombinedMesNotesWithIndividuals(mes, mes.observations) || "Aucune observation saisie.") + "</div>" +
+          "</div>" +
+          (function () {
+            if (isTeamMes(mes)) {
+              var learners = Array.isArray(mes.learners) ? mes.learners : [];
+              if (!learners.length) {
+                return '<div class="debrief-section"><div class="debrief-label" style="color:#E9D5FF;">Annotations individuelles par apprenant</div><div class="debrief-val">—</div></div>';
+              }
+              return '<div class="individual-notes-box" style="margin-bottom:10px;">' +
+                '  <div style="font-size:12.5px;font-weight:800;color:#E9D5FF;margin-bottom:4px;">Annotations individuelles par apprenant (' + escapeHtml(mes.format || "Équipe") + ')</div>' +
+                learners.map(function (name, idx) {
+                  var entry = getMesIndividualLearnerData(mes, idx);
+                  var posTxt = String((entry && entry.positives) || "").trim();
+                  var impTxt = String((entry && entry.improvements) || "").trim();
+                  return '<div class="individual-learner-card">' +
+                    '  <div class="individual-learner-title">' + escapeHtml(name) + '</div>' +
+                    '  <div style="margin-top:4px;"><span style="font-size:11.5px;font-weight:800;color:#86EFAC;">Points positifs :</span> <span class="debrief-val">' + escapeHtml(posTxt || "—") + '</span></div>' +
+                    '  <div style="margin-top:4px;"><span style="font-size:11.5px;font-weight:800;color:#FCA5A5;">Points à reprendre :</span> <span class="debrief-val">' + escapeHtml(impTxt || "—") + '</span></div>' +
+                    '</div>';
+                }).join("") +
+                '</div>';
+            }
+            return (
+              '<div class="grid-2">' +
+              '  <div class="debrief-section">' +
+              '    <div class="debrief-label" style="color:#86EFAC;">Points positifs</div>' +
+              '    <div class="debrief-val">' + escapeHtml(buildCombinedMesPositives(mes) || "—") + "</div>" +
+              "  </div>" +
+              '  <div class="debrief-section">' +
+              '    <div class="debrief-label" style="color:#FCA5A5;">Points à reprendre</div>' +
+              '    <div class="debrief-val">' + escapeHtml(buildCombinedMesImprovements(mes) || "—") + "</div>" +
+              "  </div>" +
+              "</div>"
+            );
+          })() +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">' +
+          '  <button type="button" class="btn btn-success" style="flex:1;min-width:150px;" data-action="confirm-archive-mes" data-mes-id="' + escapeHtml(mes.id) + '">Archiver dans l\'historique</button>' +
+          '  <button type="button" class="btn btn-danger" style="flex:1;min-width:140px;" data-action="confirm-delete-closed-mes" data-mes-id="' + escapeHtml(mes.id) + '">Supprimer</button>' +
+          "</div>" +
+          '<div style="margin-top:8px;text-align:center;">' +
+          '  <button type="button" class="btn btn-sm btn-ghost" data-action="close-modal">Revenir à la conduite MES</button>' +
+          "</div>"
+        );
+      }
+
+      function showExportHistoryPdfModal() {
+        if (!localState.mesHistory || localState.mesHistory.length === 0) {
+          showToast("Aucune MES archivée à exporter");
+          return;
+        }
+        var defaultSessionTitle = "Session " + (localState.session.courseType || "Secourisme") + " — " + new Date().toLocaleDateString("fr-FR");
+        var listHtml = localState.mesHistory.map(function (item, idx) {
+          var subLabel = ((item.learners || []).join(", ") || "N/C") + " • " + (item.duration || "00:00") + " • " + (item.archivedAt || "");
+          return (
+            '<label style="display:flex;align-items:flex-start;gap:9px;padding:7px 4px;margin:0;border-bottom:1px solid var(--border);color:var(--text);cursor:pointer;">' +
+            '  <input type="checkbox" class="pdf-hist-chk" value="' + escapeHtml(item.id) + '" checked style="width:auto;margin:3px 0 0;" />' +
+            '  <div>' +
+            '    <div><strong>#' + (idx + 1) + " — " + escapeHtml(item.scenarioTitle) + "</strong></div>" +
+            '    <div class="muted" style="font-size:11.5px;">' + escapeHtml(subLabel) + "</div>" +
+            "  </div>" +
+            "</label>"
+          );
+        }).join("");
+
+        openModal(
+          "Exporter la session en PDF",
+          '<form id="export-history-pdf-form">' +
+          '  <label for="pdf-session-title">Intitulé de la session (en-tête du PDF)</label>' +
+          '  <input type="text" id="pdf-session-title" required value="' + escapeHtml(defaultSessionTitle) + '" />' +
+          '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+          '    <label style="margin:0;">Sélectionner les MES à inclure</label>' +
+          '    <div style="display:flex;gap:6px;">' +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="pdf-hist-check-all">Tout cocher</button>' +
+          '      <button type="button" class="btn btn-sm btn-ghost" data-action="pdf-hist-uncheck-all">Aucun</button>' +
+          "    </div>" +
+          "  </div>" +
+          '  <div class="sc-steps-box" style="max-height:240px;">' +
+          listHtml +
+          "  </div>" +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Générer le PDF de la session</button>' +
+          "</form>"
+        );
+      }
+
+      function generateHistorySessionPdf(sessionTitle, selectedItems) {
+        var win = window.open("", "_blank");
+        if (!win) {
+          showToast("Autorisez l'ouverture de fenêtre contextuelle pour générer le PDF");
+          return;
+        }
+        var cardsHtml = selectedItems.map(function (item, idx) {
+          var learnersText = (item.learners || []).join(", ") || "Non renseigné";
+          return (
+            '<div class="mes-block">' +
+            '  <div class="mes-head">' +
+            '    <span class="badge">' + escapeHtml(item.format || "MES") + '</span> ' +
+            '    <strong>MES #' + (idx + 1) + ' — ' + escapeHtml(item.scenarioTitle) + '</strong>' +
+            '    <span class="meta">Durée : ' + escapeHtml(item.duration || "00:00") + ' • Date : ' + escapeHtml(item.archivedAt || "") + '</span>' +
+            '  </div>' +
+            '  <div class="learners">Apprenant(s) : <strong>' + escapeHtml(learnersText) + '</strong></div>' +
+            (item.scenarioContext ? '<div class="row"><div class="lbl">Contexte</div><div class="val muted">' + escapeHtml(item.scenarioContext) + '</div></div>' : '') +
+            '<div class="row"><div class="lbl">Tops Chronos & Actions réalisées</div><div class="val">' + escapeHtml(item.actions || "—") + '</div></div>' +
+            '<div class="row"><div class="lbl">Observations du formateur</div><div class="val">' + escapeHtml(item.observations || "—") + '</div></div>' +
+            '<div class="two-cols">' +
+            '  <div class="row"><div class="lbl pos">Points positifs</div><div class="val">' + escapeHtml(item.positives || "—") + '</div></div>' +
+            '  <div class="row"><div class="lbl imp">Points à reprendre</div><div class="val">' + escapeHtml(item.improvements || "—") + '</div></div>' +
+            '</div>' +
+            '<div class="row"><div class="lbl">Synthèse de débriefing</div><div class="val">' + escapeHtml(item.debrief || "—") + '</div></div>' +
+            '</div>'
+          );
+        }).join("");
+
+        var docHtml = [
+          '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" />',
+          '<title>' + escapeHtml(sessionTitle) + '</title>',
+          '<style>',
+          '  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 22px; font-size: 12.5px; line-height: 1.45; }',
+          '  .doc-header { border-bottom: 2px solid #0B1E3D; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }',
+          '  .kicker { font-size: 10px; font-weight: 800; color: #1E3A8A; text-transform: uppercase; letter-spacing: 0.06em; }',
+          '  h1 { margin: 3px 0 0; font-size: 18px; color: #0B1E3D; }',
+          '  .sub { font-size: 11px; color: #475569; }',
+          '  .mes-block { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; page-break-inside: avoid; }',
+          '  .mes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 6px; font-size: 14px; }',
+          '  .badge { background: #dbeafe; color: #1e3a8a; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }',
+          '  .meta { margin-left: auto; font-size: 11px; color: #475569; }',
+          '  .learners { font-size: 12px; margin-bottom: 8px; color: #1e293b; }',
+          '  .row { margin-bottom: 7px; }',
+          '  .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #1e3a8a; margin-bottom: 2px; }',
+          '  .lbl.pos { color: #15803d; }',
+          '  .lbl.imp { color: #b91c1c; }',
+          '  .val { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 6px 8px; }',
+          '  .val.muted { color: #475569; }',
+          '  .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }',
+          '  @media print { body { margin: 12mm; } .no-print { display: none; } }',
+          '</style></head><body>',
+          '<div class="no-print" style="background:#0B1E3D;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">',
+          '  <span>Aperçu PDF prêt — Utilisez « Enregistrer au format PDF » dans la fenêtre d\'impression.</span>',
+          '  <button onclick="window.print()" style="background:#22C55E;color:#052e16;border:none;padding:7px 14px;border-radius:6px;font-weight:800;cursor:pointer;">Imprimer / Enregistrer PDF</button>',
+          '</div>',
+          '<div class="doc-header">',
+          '  <div><div class="kicker">Gendarmerie Nationale • Cellule Secourisme GGD85</div><h1>' + escapeHtml(sessionTitle) + '</h1></div>',
+          '  <div class="sub">' + selectedItems.length + ' mise(s) en situation • Généré le ' + new Date().toLocaleDateString("fr-FR") + '</div>',
+          '</div>',
+          cardsHtml,
+          '<script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };<' + '/script>',
+          '</body></html>'
+        ].join("");
+
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
+      }
+
+            function showEditStampedTopModal(mesId, topIdx) {
+        var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
+        if (!mes) return;
+        var tops = getMesStampedTops(mes);
+        var idx = parseInt(topIdx, 10);
+        if (isNaN(idx) || idx < 0 || idx >= tops.length) return;
+        var item = tops[idx];
+        var curTime = item.time || formatDuration(getMesElapsedMs(mes));
+        var curLabel = item.label || "";
+
+        openModal(
+          "Modifier le Top Chrono horodaté",
+          '<form id="edit-stamped-top-form" data-mes-id="' + escapeHtml(mesId) + '" data-top-idx="' + idx + '">' +
+          '  <label for="stamped-top-time">Horodatage (mm:ss)</label>' +
+          '  <input type="text" id="stamped-top-time" required value="' + escapeHtml(curTime) + '" placeholder="02:15" />' +
+          '  <label for="stamped-top-label">Libellé du Top Chrono</label>' +
+          '  <input type="text" id="stamped-top-label" required value="' + escapeHtml(curLabel) + '" placeholder="Ex: Pose garrot" />' +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer les modifications</button>' +
+          "</form>"
+        );
+      }
+
+      function showMesStepsModal(mesId) {
+        var mes = localState.activeMesList.find(function (m) { return m.id === mesId; });
+        if (!mes) return;
+        var chosen = mes.selectedStepIds || localState.keySteps.map(function (k) { return k.id; });
+
+        openModal(
+          "Étapes clés du chronomètre pour cette MES",
+          '<form id="mes-steps-form" data-mes-id="' + escapeHtml(mesId) + '">' +
+          '  <div id="mes-steps-checklist" class="sc-steps-box">' +
+          renderMesStepsChecklistHtml(chosen) +
+          "  </div>" +
+          '  <label for="mes-quick-top-input">Nouveau Top rapide au dernier moment</label>' +
+          '  <div style="display:flex;gap:8px;margin-bottom:12px;">' +
+          '    <input type="text" id="mes-quick-top-input" placeholder="Ex: Contrôle saignement..." style="margin-bottom:0;" />' +
+          '    <button type="button" class="btn btn-sm btn-primary" data-action="mes-add-quick-top">Ajouter</button>' +
+          "  </div>" +
+          '  <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">Valider la sélection</button>' +
+          "</form>"
+        );
+      }
+
+      /* =====================================================================
+         14. GESTIONNAIRE GLOBAL D'ÉVÉNEMENTS
+         ===================================================================== */
+      document.addEventListener("click", async function (e) {
+        var target = e.target.closest("[data-action]");
+        if (!target) return;
+        var action = target.getAttribute("data-action");
+
+        if (action === "close-modal") { closeModal(); return; }
+        if (action === "close-modal-backdrop" && e.target === target) { closeModal(); return; }
+
+        if (action === "forgot-password") {
+          var emailInput = document.getElementById("login-email");
+          var errBox = document.getElementById("login-error");
+          var infoBox = document.getElementById("login-info");
+          if (errBox) errBox.classList.add("hidden");
+          if (infoBox) infoBox.classList.add("hidden");
+
+          var emailVal = emailInput ? emailInput.value.trim() : "";
+          if (!emailVal) {
+            if (errBox) {
+              errBox.textContent = "Saisissez d'abord votre adresse e-mail formateur ci-dessus, puis cliquez sur Mot de passe oublié.";
+              errBox.classList.remove("hidden");
+            }
+            if (emailInput) emailInput.focus();
+            return;
+          }
+          if (!supabaseClient && !initSupabaseClient()) {
+            if (errBox) {
+              errBox.textContent = "Client Supabase non initialisé.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+          var redirectUrl = window.location.origin + window.location.pathname;
+          var resetRes = await supabaseClient.auth.resetPasswordForEmail(emailVal, {
+            redirectTo: redirectUrl
+          });
+          if (resetRes.error) {
+            if (errBox) {
+              errBox.textContent = "Impossible d'envoyer le lien : " + resetRes.error.message;
+              errBox.classList.remove("hidden");
+            }
+          } else if (infoBox) {
+            infoBox.textContent = "Un lien de réinitialisation a été envoyé à " + emailVal + " (vérifiez vos courriers indésirables).";
+            infoBox.classList.remove("hidden");
+          }
+          return;
+        }
+
+        if (action === "enter-offline-mode") {
+          if (!verifiedTrainer) {
+            showToast("Connexion initiale requise");
+            return;
+          }
+          offlineBypass = true;
+          syncStatus = "offline";
+          try { localStorage.setItem(OFFLINE_MODE_KEY, "1"); } catch (err) {}
+          renderApp();
+          return;
+        }
+
+        if (action === "exit-offline-mode") {
+          offlineBypass = false;
+          try { localStorage.removeItem(OFFLINE_MODE_KEY); } catch (err) {}
+          renderApp();
+          return;
+        }
+
+        if (action === "logout") {
+          if (supabaseClient) await supabaseClient.auth.signOut();
+          currentUser = null;
+          offlineBypass = false;
+          passwordRecoveryMode = false;
+          try { localStorage.removeItem(OFFLINE_MODE_KEY); } catch (err) {}
+          renderApp();
+          return;
+        }
+
+        if (action === "forget-device") {
+          if (supabaseClient) await supabaseClient.auth.signOut();
+          currentUser = null;
+          verifiedTrainer = null;
+          offlineBypass = false;
+          passwordRecoveryMode = false;
+          try {
+            localStorage.removeItem(VERIFIED_USER_KEY);
+            localStorage.removeItem(OFFLINE_MODE_KEY);
+          } catch (err) {}
+          renderApp();
+          showToast("Autorisation hors-ligne retirée de cet appareil");
+          return;
+        }
+
+        if (action === "sync-now") {
+          await pullAndSubscribeSupabase();
+          showToast("Synchronisation effectuée");
+          return;
+        }
+
+        if (action === "switch-tab") {
+          localState.activeTab = target.getAttribute("data-tab");
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
+        /* Gestion utilisateurs (Administrateur uniquement) */
+        if (action === "open-change-password-modal") {
+          showChangePasswordModal();
+          return;
+        }
+
+        if (action === "open-user-modal") {
+          if (!canManageUsers()) return;
+          showUserModal(target.getAttribute("data-user-id"));
+          return;
+        }
+
+        if (action === "delete-user") {
+          if (!canManageUsers()) return;
+          var uId = target.getAttribute("data-user-id");
+          var targetUser = (sharedState.users || []).find(function (u) { return u.id === uId; });
+          if (!targetUser) return;
+          if ((targetUser.email || "").toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase()) {
+            showToast("Impossible de supprimer l'administrateur principal");
+            return;
+          }
+          if (!window.confirm("Retirer le profil de " + (targetUser.name || targetUser.email) + " ? Pensez aussi à supprimer son identifiant dans Supabase Auth.")) return;
+          sharedState.users = sharedState.users.filter(function (u) { return u.id !== uId; });
+          scheduleSharedSync();
+          renderApp();
+          showToast("Profil supprimé");
+          return;
+        }
+
+        /* Gestion Lots & Sous-lots */
+        if (action === "filter-sector") {
+          localState.lotFilterSector = target.getAttribute("data-sector");
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
+        if (action === "toggle-filter-alerts") {
+          localState.lotFilterAlertsOnly = !localState.lotFilterAlertsOnly;
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
+        if (action === "toggle-master") {
+          var mId = target.getAttribute("data-master-id");
+          var mLot = sharedState.masterLots.find(function (m) { return m.id === mId; });
+          if (mLot) {
+            mLot.expanded = !mLot.expanded;
+            persistLocalOnly();
+            renderApp();
+          }
+          return;
+        }
+
+        if (action === "open-master-lot-modal") {
+          if (!canManageLotsAndSites()) return;
+          showMasterLotModal(target.getAttribute("data-master-id"));
+          return;
+        }
+
+        if (action === "delete-master-lot") {
+          if (!canManageLotsAndSites()) return;
+          var delMId = target.getAttribute("data-master-id");
+          var delMLot = sharedState.masterLots.find(function (m) { return m.id === delMId; });
+          if (!delMLot) return;
+          if (!window.confirm("Supprimer définitivement « " + delMLot.name + " » et tous ses sous-lots ?")) return;
+          sharedState.masterLots = sharedState.masterLots.filter(function (m) { return m.id !== delMId; });
+          sharedState.alerts = sharedState.alerts.filter(function (a) { return a.masterId !== delMId; });
+          if (localState.lotFilterSector === delMLot.sector) localState.lotFilterSector = "ALL";
+          scheduleSharedSync();
+          renderApp();
+          showToast("Lot principal supprimé");
+          return;
+        }
+
+        if (action === "open-sublot-modal") {
           if (!canManageLotsAndSites()) return;
           showSublotModal(target.getAttribute("data-master-id"), target.getAttribute("data-sublot-id"));
           return;
