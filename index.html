@@ -683,6 +683,78 @@
       border-color: #F59E0B;
       color: #FCD34D;
     }
+    @keyframes targetFlashPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.0), 0 10px 24px rgba(0,0,0,0.45);
+        border-color: #F59E0B;
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.35), 0 0 28px rgba(234, 179, 8, 0.65);
+        border-color: #FDE047;
+        background: linear-gradient(135deg, #2B1D06 0%, #3B2608 100%);
+      }
+    }
+    .chrono-sticky.target-flash {
+      animation: targetFlashPulse 1.1s ease-in-out infinite;
+    }
+    .target-alert-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      align-items: center;
+    }
+    .target-toggle-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-light);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .target-toggle-btn.on {
+      background: rgba(234, 179, 8, 0.18);
+      border-color: var(--gold);
+      color: #FDE047;
+    }
+    .step-delta-tag {
+      display: inline-block;
+      margin-left: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: rgba(59, 130, 246, 0.22);
+      color: #93C5FD;
+    }
+    .draft-team-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-top: 10px;
+    }
+    .draft-team-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .draft-slot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
 
     /* Forms */
     label {
@@ -1217,6 +1289,7 @@
             balanceOddGroups: true,
             learners: []
           },
+          draftMesList: [],
           scenarioFilterCourse: "ALL",
           scenarioSearchQuery: "",
           scenarios: [
@@ -1916,10 +1989,13 @@
 
       function buildCombinedMesActionsText(mes) {
         if (!mes) return "";
-        var tops = getMesStampedTops(mes).map(function (t) {
+        var stampedList = getMesStampedTops(mes);
+        var tops = stampedList.map(function (t, idx) {
           var cleanT = String(t.time || "").replace(/^\[|\]$/g, "").trim();
           var cleanL = String(t.label || "").trim();
-          return cleanT ? ("[" + cleanT + "] " + cleanL) : cleanL;
+          var baseStr = cleanT ? ("[" + cleanT + "] " + cleanL) : cleanL;
+          var delta = idx > 0 ? computeTopIntervalLabel(stampedList[idx - 1], t) : "";
+          return delta ? (baseStr + " (" + delta + ")") : baseStr;
         }).filter(Boolean);
         var freeNotes = String(mes.actions || "").trim();
         var parts = [];
@@ -2081,6 +2157,33 @@
         return (mins < 10 ? "0" : "") + mins + ":" + (secs < 10 ? "0" : "") + secs;
       }
 
+      function parseDurationToSeconds(str) {
+        if (!str) return null;
+        var clean = String(str).replace(/^\[|\]$/g, "").trim();
+        var parts = clean.split(":");
+        if (parts.length !== 2) return null;
+        var m = parseInt(parts[0], 10);
+        var s = parseInt(parts[1], 10);
+        if (isNaN(m) || isNaN(s) || m < 0 || s < 0) return null;
+        return m * 60 + s;
+      }
+
+      function computeTopIntervalLabel(prevItem, curItem) {
+        if (!prevItem || !curItem || !prevItem.time || !curItem.time) return "";
+        var prevSec = parseDurationToSeconds(prevItem.time);
+        var curSec = parseDurationToSeconds(curItem.time);
+        if (prevSec === null || curSec === null) return "";
+        var diffSec = Math.max(0, curSec - prevSec);
+        return "+" + formatDuration(diffSec * 1000);
+      }
+
+      function triggerTargetReachedFeedback(mes) {
+        if (!mes) return;
+        if (mes.targetAlertVibrate !== false && navigator.vibrate) {
+          try { navigator.vibrate([180, 90, 180]); } catch (e) {}
+        }
+      }
+
       setInterval(function () {
         var displays = document.querySelectorAll("[data-mes-timer]");
         if (!displays.length) return;
@@ -2096,6 +2199,21 @@
               var reached = elapsedNow >= tMin * 60000;
               tBadge.className = "target-badge" + (reached ? " reached" : "");
               tBadge.textContent = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
+              var stickyBox = tBadge.closest(".chrono-sticky");
+              if (stickyBox) {
+                var flashEnabled = mes.targetAlertFlash !== false;
+                if (reached && flashEnabled) {
+                  stickyBox.classList.add("target-flash");
+                } else {
+                  stickyBox.classList.remove("target-flash");
+                }
+              }
+              if (reached && !mes._targetNotified) {
+                mes._targetNotified = true;
+                triggerTargetReachedFeedback(mes);
+              } else if (!reached) {
+                mes._targetNotified = false;
+              }
             }
           }
         }
@@ -2649,9 +2767,79 @@
         html +=
           '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
           '    <button type="button" class="btn btn-success" data-action="random-assign-mes">Attribuer aléatoirement en ' + formatLabel + "</button>" +
+          '    <button type="button" class="btn btn-primary" data-action="add-manual-draft-mes">+ Ajouter un atelier manuel</button>' +
           (sess.learners.length > 0 ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear-learners">Vider la liste</button>' : "") +
-          "  </div>" +
-          "</div>" +
+          "  </div>";
+
+        if (!Array.isArray(localState.draftMesList)) localState.draftMesList = [];
+        if (localState.draftMesList.length > 0) {
+          html += '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+            '    <strong style="color:var(--gold);">Équipes & scénarios préparés (' + localState.draftMesList.length + ')</strong>' +
+            '    <span class="muted">Ajustez les membres ou choisissez un scénario précis avant lancement</span>' +
+            '  </div>';
+
+          localState.draftMesList.forEach(function (dr, dIdx) {
+            var dLearners = Array.isArray(dr.learners) ? dr.learners : [];
+            var dFmt = dLearners.length <= 1 ? "Solo" : (dLearners.length === 2 ? "Binôme" : "Trinôme");
+            var scOptions = compatibleScenarios.map(function (scOpt) {
+              var sel = scOpt.id === dr.scenarioId ? " selected" : "";
+              return '<option value="' + escapeHtml(scOpt.id) + '"' + sel + '>' + escapeHtml(scOpt.title) + '</option>';
+            }).join("");
+
+            var availableToAdd = (sess.learners || []).filter(function (nm) {
+              return dLearners.indexOf(nm) === -1;
+            });
+
+            html += '<div class="draft-team-card">' +
+              '  <div class="draft-team-head">' +
+              '    <div><span class="sector-pill">' + escapeHtml(dFmt) + '</span> <strong>Atelier #' + (dIdx + 1) + '</strong></div>' +
+              '    <div style="display:flex;gap:6px;">' +
+              '      <button type="button" class="btn btn-sm btn-success" data-action="launch-single-draft-mes" data-draft-idx="' + dIdx + '">Lancer cet atelier</button>' +
+              '      <button type="button" class="btn btn-sm btn-danger" data-action="remove-draft-mes" data-draft-idx="' + dIdx + '">×</button>' +
+              '    </div>' +
+              '  </div>' +
+              '  <label>Scénario assigné</label>' +
+              '  <select data-action="change-draft-scenario" data-draft-idx="' + dIdx + '" style="margin-bottom:8px;">' + scOptions + '</select>';
+
+            if (dLearners.length === 0) {
+              html += '<div class="muted" style="margin-bottom:8px;">Aucun apprenant dans cet atelier.</div>';
+            } else {
+              dLearners.forEach(function (lName, lPos) {
+                var hasNextTeam = localState.draftMesList.length > 1;
+                html += '<div class="draft-slot-row">' +
+                  '  <span><strong>' + escapeHtml(lName) + '</strong></span>' +
+                  '  <div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+                  (hasNextTeam
+                    ? '<button type="button" class="btn btn-sm btn-ghost" data-action="permute-draft-learner" data-draft-idx="' + dIdx + '" data-slot-idx="' + lPos + '" title="Permuter avec l\'atelier suivant">⇄ Permuter</button>'
+                    : '') +
+                  '    <button type="button" class="btn btn-sm btn-ghost" data-action="remove-draft-learner" data-draft-idx="' + dIdx + '" data-slot-idx="' + lPos + '" title="Retirer de cet atelier">Retirer</button>' +
+                  '  </div>' +
+                  '</div>';
+              });
+            }
+
+            if (availableToAdd.length > 0 && dLearners.length < 3) {
+              html += '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;">' +
+                '  <select id="draft-add-learner-sel-' + dIdx + '" style="margin-bottom:0;padding:6px 8px;font-size:12.5px;">' +
+                availableToAdd.map(function (cand) {
+                  return '<option value="' + escapeHtml(cand) + '">+ Ajouter ' + escapeHtml(cand) + '</option>';
+                }).join("") +
+                '  </select>' +
+                '  <button type="button" class="btn btn-sm btn-primary" data-action="add-draft-learner" data-draft-idx="' + dIdx + '">Ajouter</button>' +
+                '</div>';
+            }
+
+            html += '</div>';
+          });
+
+          html += '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">' +
+            '  <button type="button" class="btn btn-success" data-action="launch-all-draft-mes">Lancer toutes ces MES en conduite (' + localState.draftMesList.length + ')</button>' +
+            '  <button type="button" class="btn btn-ghost btn-sm" data-action="clear-draft-mes">Effacer la préparation</button>' +
+            '</div></div>';
+        }
+
+        html += "</div>" +
 
           '<div class="card">' +
           '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">' +
@@ -2703,6 +2891,10 @@
           })
           .filter(Boolean);
 
+        var tMinHead = parseInt(selected.targetMinutes, 10);
+        var reachedHead = (tMinHead > 0) && (getMesElapsedMs(selected) >= tMinHead * 60000);
+        var flashHead = reachedHead && (selected.targetAlertFlash !== false);
+
         html +=
           '<div class="card">' +
           '  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
@@ -2729,7 +2921,7 @@
             : "") +
 
           '  <h4 style="margin:0 0 8px;font-size:14px;color:var(--gold);">Notes & Débriefing (Chronomètre intégré)</h4>' +
-          '  <div class="chrono-sticky">' +
+          '  <div class="chrono-sticky' + (flashHead ? " target-flash" : "") + '">' +
           '    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
           '      <div class="chrono-display' + (selected.running ? " running" : "") + '" data-mes-timer="' + escapeHtml(selected.id) + '">' + elapsed + "</div>" +
           '      <div style="display:flex;gap:7px;">' +
@@ -2754,10 +2946,19 @@
           })() +
           (function () {
             var tMin = parseInt(selected.targetMinutes, 10);
-            if (!(tMin > 0)) return "";
-            var reached = getMesElapsedMs(selected) >= tMin * 60000;
-            var txtBadge = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
-            return '<div><span class="target-badge' + (reached ? " reached" : "") + '" data-target-badge="' + escapeHtml(selected.id) + '">' + escapeHtml(txtBadge) + "</span></div>";
+            var flashOn = selected.targetAlertFlash !== false;
+            var vibOn = selected.targetAlertVibrate !== false;
+            var reached = (tMin > 0) && (getMesElapsedMs(selected) >= tMin * 60000);
+            var badgeHtml = "";
+            if (tMin > 0) {
+              var txtBadge = (reached ? "▲ Repère cible atteint (" : "◎ Repère cible : ") + tMin + " min" + (reached ? " — chrono actif" : "");
+              badgeHtml = '<span class="target-badge' + (reached ? " reached" : "") + '" data-target-badge="' + escapeHtml(selected.id) + '">' + escapeHtml(txtBadge) + "</span>";
+            }
+            return '<div class="target-alert-controls">' +
+              badgeHtml +
+              '<button type="button" class="target-toggle-btn' + (flashOn ? " on" : "") + '" data-action="toggle-target-flash" data-mes-id="' + escapeHtml(selected.id) + '">⚡ Flash visuel : ' + (flashOn ? "ON" : "OFF") + '</button>' +
+              '<button type="button" class="target-toggle-btn' + (vibOn ? " on" : "") + '" data-action="toggle-target-vibrate" data-mes-id="' + escapeHtml(selected.id) + '">📳 Vibration : ' + (vibOn ? "ON" : "OFF") + '</button>' +
+              '</div>';
           })() +
           (function () {
             var stamped = getMesStampedTops(selected);
@@ -2765,8 +2966,10 @@
             return '<div class="stamped-tops-bar">' +
               stamped.map(function (sp, idx) {
                 var pillLabel = sp.time ? ("[" + sp.time + "] " + sp.label) : sp.label;
+                var deltaLabel = idx > 0 ? computeTopIntervalLabel(stamped[idx - 1], sp) : "";
                 return '<span class="stamped-pill">' +
                   '<span>' + escapeHtml(pillLabel) + '</span>' +
+                  (deltaLabel ? '<span class="step-delta-tag" title="Écart depuis le top précédent">' + escapeHtml(deltaLabel) + '</span>' : '') +
                   '<button type="button" class="stamped-pill-btn" data-action="edit-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-top-idx="' + idx + '" title="Modifier ce Top">✎</button>' +
                   '<button type="button" class="stamped-pill-del" data-action="delete-stamped-top" data-mes-id="' + escapeHtml(selected.id) + '" data-top-idx="' + idx + '" title="Supprimer ce Top">×</button>' +
                   '</span>';
@@ -4279,12 +4482,205 @@
               debrief: ""
             });
           }
-          localState.activeMesList = created;
-          localState.selectedMesId = created[0].id;
+          localState.draftMesList = created.map(function (cItem) {
+            var matchedSc = pool.find(function (s) { return s.title === cItem.scenarioTitle; }) || pool[0] || null;
+            return {
+              id: uid("draft"),
+              learners: (cItem.learners || []).slice(),
+              scenarioId: matchedSc ? matchedSc.id : "",
+              targetMinutes: cItem.targetMinutes || ""
+            };
+          });
+          persistLocalOnly();
+          renderApp();
+          showToast(localState.draftMesList.length + " équipe(s) préparée(s) — ajustez avant lancement");
+          return;
+
+        if (action === "add-manual-draft-mes") {
+          if (!Array.isArray(localState.draftMesList)) localState.draftMesList = [];
+          var poolMan = localState.scenarios.filter(function (s) {
+            return s.course === localState.session.courseType || s.course === "TOUS";
+          });
+          if (poolMan.length === 0) poolMan = localState.scenarios.slice();
+          var firstSc = poolMan[0] || null;
+          localState.draftMesList.push({
+            id: uid("draft"),
+            learners: [],
+            scenarioId: firstSc ? firstSc.id : "",
+            targetMinutes: firstSc && firstSc.targetMinutes ? firstSc.targetMinutes : ""
+          });
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
+        if (action === "remove-draft-mes") {
+          var dIdxRem = parseInt(target.getAttribute("data-draft-idx"), 10);
+          if (!isNaN(dIdxRem) && Array.isArray(localState.draftMesList)) {
+            localState.draftMesList.splice(dIdxRem, 1);
+            persistLocalOnly();
+            renderApp();
+          }
+          return;
+        }
+
+        if (action === "clear-draft-mes") {
+          localState.draftMesList = [];
+          persistLocalOnly();
+          renderApp();
+          return;
+        }
+
+        if (action === "remove-draft-learner") {
+          var dIdxL = parseInt(target.getAttribute("data-draft-idx"), 10);
+          var sIdxL = parseInt(target.getAttribute("data-slot-idx"), 10);
+          var drObjL = localState.draftMesList && localState.draftMesList[dIdxL];
+          if (drObjL && Array.isArray(drObjL.learners) && !isNaN(sIdxL)) {
+            drObjL.learners.splice(sIdxL, 1);
+            persistLocalOnly();
+            renderApp();
+          }
+          return;
+        }
+
+        if (action === "add-draft-learner") {
+          var dIdxAdd = parseInt(target.getAttribute("data-draft-idx"), 10);
+          var selAdd = document.getElementById("draft-add-learner-sel-" + dIdxAdd);
+          var drObjAdd = localState.draftMesList && localState.draftMesList[dIdxAdd];
+          if (drObjAdd && selAdd && selAdd.value) {
+            if (!Array.isArray(drObjAdd.learners)) drObjAdd.learners = [];
+            if (drObjAdd.learners.indexOf(selAdd.value) === -1) {
+              drObjAdd.learners.push(selAdd.value);
+              persistLocalOnly();
+              renderApp();
+            }
+          }
+          return;
+        }
+
+        if (action === "permute-draft-learner") {
+          var dIdxP = parseInt(target.getAttribute("data-draft-idx"), 10);
+          var sIdxP = parseInt(target.getAttribute("data-slot-idx"), 10);
+          var listP = localState.draftMesList || [];
+          if (listP.length > 1 && !isNaN(dIdxP) && !isNaN(sIdxP)) {
+            var nextDIdx = (dIdxP + 1) % listP.length;
+            var curTeamP = listP[dIdxP].learners || [];
+            var nextTeamP = listP[nextDIdx].learners || [];
+            var movingLearner = curTeamP[sIdxP];
+            if (movingLearner) {
+              curTeamP.splice(sIdxP, 1);
+              if (nextTeamP.length > 0) {
+                var displaced = nextTeamP.shift();
+                curTeamP.push(displaced);
+              }
+              nextTeamP.push(movingLearner);
+              persistLocalOnly();
+              renderApp();
+              showToast("Permutation effectuée avec l'atelier #" + (nextDIdx + 1));
+            }
+          }
+          return;
+        }
+
+        if (action === "launch-single-draft-mes") {
+          var dIdxOne = parseInt(target.getAttribute("data-draft-idx"), 10);
+          var drOne = localState.draftMesList && localState.draftMesList[dIdxOne];
+          if (drOne) {
+            var scOne = localState.scenarios.find(function (s) { return s.id === drOne.scenarioId; }) || localState.scenarios[0];
+            var grpOne = (drOne.learners || []).slice();
+            var mesOne = {
+              id: uid("mes"),
+              format: grpOne.length <= 1 ? "Solo" : (grpOne.length === 2 ? "Binôme" : "Trinôme"),
+              learners: grpOne,
+              scenarioTitle: scOne ? scOne.title : "Mise en situation",
+              scenarioContext: scOne ? scOne.context : "",
+              scenarioEquipment: scOne && scOne.equipment ? scOne.equipment : "",
+              scenarioPlastron: scOne ? (buildCombinedPlastronNotes(getScenarioPlastronParts(scOne).victim, getScenarioPlastronParts(scOne).witness) || scOne.plastronNotes || "") : "",
+              targetMinutes: drOne.targetMinutes || (scOne && scOne.targetMinutes) || "",
+              selectedStepIds: scOne ? getScenarioStepIds(scOne) : localState.keySteps.map(function (k) { return k.id; }),
+              elapsedMs: 0,
+              running: false,
+              startedAt: null,
+              stampedTops: [],
+              individualNotes: {},
+              observations: "",
+              actions: "",
+              positives: "",
+              improvements: "",
+              debrief: "",
+              targetAlertFlash: true,
+              targetAlertVibrate: true
+            };
+            localState.activeMesList.push(mesOne);
+            localState.selectedMesId = mesOne.id;
+            localState.draftMesList.splice(dIdxOne, 1);
+            localState.pedSubTab = "conduite";
+            persistLocalOnly();
+            renderApp();
+          }
+          return;
+        }
+
+        if (action === "launch-all-draft-mes") {
+          var listAll = localState.draftMesList || [];
+          if (!listAll.length) return;
+          var launchedAll = listAll.map(function (drAll) {
+            var scAll = localState.scenarios.find(function (s) { return s.id === drAll.scenarioId; }) || localState.scenarios[0];
+            var grpAll = (drAll.learners || []).slice();
+            return {
+              id: uid("mes"),
+              format: grpAll.length <= 1 ? "Solo" : (grpAll.length === 2 ? "Binôme" : "Trinôme"),
+              learners: grpAll,
+              scenarioTitle: scAll ? scAll.title : "Mise en situation",
+              scenarioContext: scAll ? scAll.context : "",
+              scenarioEquipment: scAll && scAll.equipment ? scAll.equipment : "",
+              scenarioPlastron: scAll ? (buildCombinedPlastronNotes(getScenarioPlastronParts(scAll).victim, getScenarioPlastronParts(scAll).witness) || scAll.plastronNotes || "") : "",
+              targetMinutes: drAll.targetMinutes || (scAll && scAll.targetMinutes) || "",
+              selectedStepIds: scAll ? getScenarioStepIds(scAll) : localState.keySteps.map(function (k) { return k.id; }),
+              elapsedMs: 0,
+              running: false,
+              startedAt: null,
+              stampedTops: [],
+              individualNotes: {},
+              observations: "",
+              actions: "",
+              positives: "",
+              improvements: "",
+              debrief: "",
+              targetAlertFlash: true,
+              targetAlertVibrate: true
+            };
+          });
+          localState.activeMesList = launchedAll;
+          localState.selectedMesId = launchedAll[0].id;
+          localState.draftMesList = [];
           localState.pedSubTab = "conduite";
           persistLocalOnly();
           renderApp();
-          showToast(created.length + " mise(s) en situation générée(s)");
+          showToast(launchedAll.length + " MES lancée(s) en conduite");
+          return;
+        }
+
+        if (action === "toggle-target-flash") {
+          var mesFl = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
+          if (mesFl) {
+            mesFl.targetAlertFlash = (mesFl.targetAlertFlash === false) ? true : false;
+            persistLocalOnly();
+            renderApp();
+          }
+          return;
+        }
+
+        if (action === "toggle-target-vibrate") {
+          var mesVb = localState.activeMesList.find(function (m) { return m.id === target.getAttribute("data-mes-id"); });
+          if (mesVb) {
+            mesVb.targetAlertVibrate = (mesVb.targetAlertVibrate === false) ? true : false;
+            if (mesVb.targetAlertVibrate && navigator.vibrate) {
+              try { navigator.vibrate(120); } catch (e) {}
+            }
+            persistLocalOnly();
+            renderApp();
+          }
           return;
         }
 
@@ -4670,6 +5066,21 @@
 
       /* Mise à jour dynamique du sélecteur de sous-lot & imports fichiers */
       document.addEventListener("change", function (e) {
+        if (e.target && e.target.getAttribute("data-action") === "change-draft-scenario") {
+          var dIdxChg = parseInt(e.target.getAttribute("data-draft-idx"), 10);
+          var drObjChg = localState.draftMesList && localState.draftMesList[dIdxChg];
+          if (drObjChg) {
+            drObjChg.scenarioId = e.target.value;
+            var scMatched = localState.scenarios.find(function (s) { return s.id === e.target.value; });
+            if (scMatched && scMatched.targetMinutes) {
+              drObjChg.targetMinutes = scMatched.targetMinutes;
+            }
+            persistLocalOnly();
+            renderApp();
+          }
+          return;
+        }
+
         if (e.target && e.target.id === "res-req-date") {
           var rForm = document.getElementById("reserve-request-form");
           var rErr = document.getElementById("res-req-date-error");
