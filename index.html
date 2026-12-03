@@ -1324,7 +1324,7 @@
               allowedGroupSizes: [2, 3],
               context: "Lors d'un évènement privé dans une salle des fêtes, un voisin, excédé, s'en est pris aux convives avec une batte et un couteau. L'auteur est repartit à son domicile en menaçant de revenir avec une arme. Il s'agit d'un fils de chasseur.",
               equipment: "2 mannequins, 1 TIS/PAX, faux sang, fausses plaies.",
-              plastronNotes: "Victime 1 : hémorragie grave consciente. Victime 2 : inconsciente avec respiration présente. Victime 3 : consciente avec membre traumatisé, Victime 4 : indemne, prostrée. Témoin : donne la localisation exacte et l'état des axes.",
+              plastronNotes: "Victime : 1. hémorragie grave consciente 2. inconsciente avec respiration présente 3. consciente avec membre traumatisé 4. indemne, prostrée. Témoin : donne la localisation exacte et l'état des axes.",
               targetMinutes: "5",
               topChronoIds: ["ks1", "ks12"]
             },
@@ -1970,19 +1970,20 @@
         return parts.join("\n");
       }
 
-      function getScenarioAllowedGroupSizes(sc) {
-        if (!sc) return [1, 2, 3];
-        if (Array.isArray(sc.allowedGroupSizes) && sc.allowedGroupSizes.length > 0) {
-          return sc.allowedGroupSizes.slice();
-        }
-        return [1, 2, 3];
-      }
+function getScenarioAllowedGroupSizes(sc) {
+  if (!sc) return [1, 2, 3];
+  if (sc.course === "PSC") return [1];
+  if (sc.course && sc.course !== "TOUS") return [2, 3];
+  if (Array.isArray(sc.allowedGroupSizes) && sc.allowedGroupSizes.length > 0) {
+    return sc.allowedGroupSizes.slice();
+  }
+  return [2, 3];
+}
 
-      function matchesScenarioGroupSize(sc, groupSize) {
-        if (!groupSize || groupSize <= 1) return true;
-        var allowed = getScenarioAllowedGroupSizes(sc);
-        return allowed.indexOf(groupSize) !== -1;
-      }
+function matchesScenarioGroupSize(sc, groupSize) {
+  var allowed = getScenarioAllowedGroupSizes(sc);
+  return allowed.indexOf(groupSize) !== -1;
+}
 
       function getScenarioFormatLabel(sc) {
         var allowed = getScenarioAllowedGroupSizes(sc);
@@ -3459,9 +3460,10 @@
           ? getScenarioStepIds(sc)
           : localState.keySteps.map(function (k) { return k.id; });
         var pPartsModal = getScenarioPlastronParts(sc);
-        var allowedSizes = getScenarioAllowedGroupSizes(sc);
-        var binomeChecked = allowedSizes.indexOf(2) !== -1 ? " checked" : "";
-        var trinomeChecked = allowedSizes.indexOf(3) !== -1 ? " checked" : "";
+        var isPscCourse = (sc && sc.course === "PSC");
+        var allowedSizes = isPscCourse ? [1] : getScenarioAllowedGroupSizes(sc);
+        var binomeChecked = (!isPscCourse && allowedSizes.indexOf(2) !== -1) ? " checked" : "";
+        var trinomeChecked = (!isPscCourse && allowedSizes.indexOf(3) !== -1) ? " checked" : "";
 
         openModal(
           sc ? "Modifier le scénario" : "Créer un scénario",
@@ -3478,17 +3480,19 @@
           "  </select>" +
           '  <label for="sc-target-minutes">Durée repère cible (minutes — optionnel)</label>' +
           '  <input type="number" id="sc-target-minutes" min="1" max="240" value="' + escapeHtml(sc && sc.targetMinutes ? sc.targetMinutes : "") + '" placeholder="Ex: 6" style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:11px;" />' +
-          "  <label>Format d'équipe autorisé (si aucun ou les deux cochés : Binôme et Trinôme possibles)</label>" +
+     (isPscCourse
+       ? '<div class="muted" style="margin-bottom:11px;">Format imposé pour la filière PSC : <strong>Solo uniquement</strong>.</div>'
+        : '  <label>Format d\'équipe autorisé (si aucun ou les deux cochés : Binôme et Trinôme possibles)</label>' +
           '  <div style="display:flex;flex-wrap:wrap;gap:14px;background:var(--bg-input);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:9px 11px;margin-bottom:11px;">' +
           '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
           '      <input type="checkbox" id="sc-allow-binome"' + binomeChecked + ' style="width:auto;margin:0;" />' +
-          "      <span>Binôme</span>" +
-          "    </label>" +
+          '      <span>Binôme</span>' +
+          '    </label>' +
           '    <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);cursor:pointer;">' +
           '      <input type="checkbox" id="sc-allow-trinome"' + trinomeChecked + ' style="width:auto;margin:0;" />' +
-          "      <span>Trinôme</span>" +
-          "    </label>" +
-          "  </div>" +
+          '      <span>Trinôme</span>' +
+          '    </label>' +
+          '  </div>') +
           "  <label>Contexte</label>" +
           '  <textarea id="sc-context" required>' + escapeHtml(sc ? sc.context : "") + "</textarea>" +
           "  <label>Matériel à prévoir</label>" +
@@ -5516,14 +5520,16 @@
             form.querySelectorAll(".sc-topchrono-chk:checked"),
             function (c) { return c.value; }
           );
-          var allowBinome = Boolean(document.getElementById("sc-allow-binome") && document.getElementById("sc-allow-binome").checked);
-          var allowTrinome = Boolean(document.getElementById("sc-allow-trinome") && document.getElementById("sc-allow-trinome").checked);
+          var scCourseVal = document.getElementById("sc-course").value;
           var computedSizes = [];
-          if (!allowBinome && !allowTrinome) {
-            computedSizes = [1, 2, 3];
+          if (scCourseVal === "PSC") {
+            computedSizes = [1];
           } else {
-            if (allowBinome) computedSizes.push(2);
-            if (allowTrinome) computedSizes.push(3);
+          if (!allowBinome && !allowTrinome) {
+            computedSizes = [2, 3];
+          } else {
+          if (allowBinome) computedSizes.push(2);
+          if (allowTrinome) computedSizes.push(3);
           }
           var vNotesVal = document.getElementById("sc-plastron-victim") ? document.getElementById("sc-plastron-victim").value.trim() : "";
           var wNotesVal = document.getElementById("sc-plastron-witness") ? document.getElementById("sc-plastron-witness").value.trim() : "";
