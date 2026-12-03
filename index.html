@@ -2321,6 +2321,7 @@
           return;
         }
 
+        var isConduiteMes = (localState.activeTab === "pedagogie" && localState.pedSubTab === "conduite");
         var root = document.getElementById("app-root");
         var activeAlertsCount = sharedState.alerts.length;
         var runningMesCount = localState.activeMesList.filter(function (m) { return m.running; }).length;
