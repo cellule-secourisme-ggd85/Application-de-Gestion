@@ -1294,41 +1294,100 @@
           scenarios: [
             {
               id: "sc-psc-1",
-              title: "Exemple : Arrêt cardiaque & alerte avec DAE sur voie publique",
+              title: "Arrêt cardiaque & alerte avec DAE sur voie publique",
               course: "PSC",
-              formats: ["Solo"],
-              allowedGroupSizes: [1],
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
               context: "Passant effondré devant un commerce. Témoin à proximité et DAE signalé à 50 mètres.",
-              equipment: "Mannequin adulte QCPR, DAE de formation.",
+              equipment: "Mannequin adulte QCPR, DAE de formation + électrodes, tapis de sol, lingettes désinfectantes.",
               plastronNotes: "Victime : allongée immobile, ne répond pas et ne respire pas. Témoin : paniqué au début, peut appeler les secours et aller chercher le DAE sur consigne claire.",
               targetMinutes: "6",
-              topChronoIds: ["ks2", "ks3", "ks5", "ks6", "ks8"]
+              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
+            },
+            {
+              id: "sc-psc-2",
+              title: "Hémorragie externe importante à l'avant-bras",
+              course: "PSC",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Saignement abondant et continu à l'avant-bras suite à un bris de verre en atelier.",
+              equipment: "Mannequin ou plastron avec plaie hémorragique, compresses stériles / pansement compressif, gants à usage unique, couverture de survie.",
+              plastronNotes: "Victime : assise ou allongée, consciente, anxieuse, saignement actif non stoppé spontanément. Témoin : présent à proximité, peut aider à l'alerte.",
+              targetMinutes: "5",
+              topChronoIds: ["ks1", "ks4", "ks3", "ks8"]
             },
             {
               id: "sc-pse-1",
-              title: "Exemple : Arrêt cardio-respiratoire pris en charge en équipe",
+              title: "Détresse circulatoire hémorragique & bilan d'équipe",
+              course: "PSE",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Victime blessée lors d'une chute avec saignement abondant, pâleur et sueurs.",
+              equipment: "Lot PSE (garrot tourniquet, pansement compressif, insufflateur / barrière, couverture de survie, fiche bilan).",
+              plastronNotes: "Victime : consciente mais ralentie, froide, saignement actif. Témoin : décrit brièvement l'événement et signale l'heure de début.",
+              targetMinutes: "8",
+              topChronoIds: ["ks1", "ks4", "ks2", "ks3", "ks8"]
+            },
+            {
+              id: "sc-pse-2",
+              title: "Arrêt cardio-respiratoire pris en charge en équipe",
               course: "PSE",
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Malaise brutal d'un usager dans un espace public ; victime inconsciente ne respirant pas.",
-              equipment: "Mannequin adulte QCPR, lot PSE de formation.",
+              equipment: "Mannequin adulte QCPR, DAE opérationnel, matériel d'insufflation / barrière, tapis de sol.",
               plastronNotes: "Victime : immobile, inconsciente, absence de ventilation normale. Témoin : indique que la victime s'est effondrée il y a moins de 3 minutes.",
-              targetMinutes: "10",
-              topChronoIds: ["ks2", "ks3", "ks5", "ks6", "ks8"]
+              targetMinutes: "8",
+              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
             },
             {
               id: "sc-stgn1-1",
-              title: "Exemple : Blessé multiple — Triage rapide, garrot & PLS",
+              title: "Plaie hémorragique haute (racine de membre) — Garrot & mise à l'abri",
+              course: "STGN1",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Intervention en zone à risque levé : personnel blessé à la cuisse avec hémorragie artérielle sévère.",
+              equipment: "Garrots tourniquets entraînement, pansement compressif type CHUT, plaie de simulation, couverture de survie, ciseaux.",
+              plastronNotes: "Victime : très algique, saignement actif simulé, nécessite un maintien de la pression / surveillance étroite. Témoin : collègue présent, aide à la mise à l'abri ou à l'alerte.",
+              targetMinutes: "7",
+              topChronoIds: ["ks1", "ks11", "ks4", "ks2", "ks3", "ks8"]
+            },
+            {
+              id: "sc-stgn1-2",
+              title: "Blessé multiple — Triage rapide, garrot & PLS",
               course: "STGN1",
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Accident sur voie de circulation impliquant deux victimes : une hémorragie grave et une perte de connaissance ventilant.",
-              equipment: "2 mannequins, 1 TIS/PAX, fausse plaie, faux sang.",
-              plastronNotes: "Victime : 1. hémorragie grave consciente 2. inconsciente avec respiration présente 3. consciente avec trauma 4. indemne, paniquée. Témoin : donne la localisation exacte et l'état des axes.",
-              targetMinutes: "3",
-              topChronoIds: ["ks1", "ks12", "ks3"]
+              equipment: "2 mannequins / plastrons, garrot tourniquet, pansement compressif, couvertures de survie, balisage / gilets HV.",
+              plastronNotes: "Victime 1 : hémorragie grave consciente. Victime 2 : inconsciente avec respiration présente. Témoin : donne la localisation exacte et l'état des axes.",
+              targetMinutes: "9",
+              topChronoIds: ["ks1", "ks12", "ks4", "ks7", "ks3", "ks8"]
             },
-           
+            {
+              id: "sc-sst-1",
+              title: "Brûlure thermique en milieu professionnel",
+              course: "SST",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Projection de liquide chaud sur l'avant-bras d'un salarié à proximité d'un point d'eau.",
+              equipment: "Point d'eau / arrosage simulé, pansement stérile non adhérent, fiche d'alerte / registre SST.",
+              plastronNotes: "Victime : consciente, se plaint d'une vive douleur brûlante à l'avant-bras. Témoin : collègue présent au poste voisin.",
+              targetMinutes: "6",
+              topChronoIds: ["ks1", "ks10", "ks3", "ks8"]
+            },
+            {
+              id: "sc-sst-2",
+              title: "Étouffement total sur le lieu de travail",
+              course: "SST",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Salarié en pause qui se lève brusquement, incapable de parler, respirer ou tousser.",
+              equipment: "Tapis de sol, mannequin / plastron adapté, consigne de secours.",
+              plastronNotes: "Victime : debout, mains autour du cou, visage congestionné, ne peut émettre aucun son. Témoin : collègue présent, alerte les secours si la situation s'aggrave.",
+              targetMinutes: "5",
+              topChronoIds: ["ks1", "ks9", "ks3", "ks8"]
+            }
           ],
           keySteps: [
             { id: "ks1", label: "Sécurisation zone" },
@@ -1773,47 +1832,90 @@
         return y + "-" + m + "-" + d;
       }
 
+      function parseReservationRange(dateText) {
+        var raw = String(dateText || "").trim();
+        if (!raw) return { start: "", end: "" };
+        var matches = raw.match(/\d{4}-\d{2}-\d{2}/g);
+        if (matches && matches.length >= 2) {
+          var s = matches[0];
+          var e = matches[1];
+          return s <= e ? { start: s, end: e } : { start: e, end: s };
+        }
+        if (matches && matches.length === 1) {
+          return { start: matches[0], end: matches[0] };
+        }
+        return { start: raw, end: raw };
+      }
+
+      function formatReservationRangeIso(startIso, endIso) {
+        var s = String(startIso || "").trim();
+        var e = String(endIso || "").trim() || s;
+        if (!s) return "";
+        if (e < s) {
+          var tmp = s;
+          s = e;
+          e = tmp;
+        }
+        return s === e ? s : (s + " au " + e);
+      }
+
+      function rangesOverlap(aStart, aEnd, bStart, bEnd) {
+        if (!aStart || !bStart) return false;
+        var ae = aEnd || aStart;
+        var be = bEnd || bStart;
+        return aStart <= be && bStart <= ae;
+      }
+
       function getActiveConfirmedReservations(sub) {
         var today = getTodayIsoLocal();
         var list = Array.isArray(sub.confirmedReservations) ? sub.confirmedReservations : [];
         return list
           .filter(function (cr) {
             if (!cr || !cr.dateText) return false;
-            return String(cr.dateText).trim() >= today;
+            var rng = parseReservationRange(cr.dateText);
+            var endRef = rng.end || rng.start;
+            return String(endRef).trim() >= today;
           })
           .sort(function (a, b) {
-            return String(a.dateText).localeCompare(String(b.dateText));
+            var ra = parseReservationRange(a.dateText);
+            var rb = parseReservationRange(b.dateText);
+            return String(ra.start).localeCompare(String(rb.start));
           });
       }
 
-      function isSublotBookedOnDate(sub, dateStr) {
-        if (!sub || !dateStr) return false;
-        var clean = String(dateStr).trim();
+      function isSublotBookedOnDate(sub, startStr, endStr) {
+        if (!sub || !startStr) return false;
+        var cand = parseReservationRange(formatReservationRangeIso(startStr, endStr));
         var activeConfirmed = getActiveConfirmedReservations(sub);
         return activeConfirmed.some(function (cr) {
-          return String(cr.dateText).trim() === clean;
+          var existing = parseReservationRange(cr.dateText);
+          return rangesOverlap(cand.start, cand.end, existing.start, existing.end);
         });
       }
 
-      function hasPendingRequestOnDate(masterId, sublotId, dateStr) {
-        if (!dateStr) return false;
-        var clean = String(dateStr).trim();
+      function hasPendingRequestOnDate(masterId, sublotId, startStr, endStr) {
+        if (!startStr) return false;
+        var cand = parseReservationRange(formatReservationRangeIso(startStr, endStr));
         return (sharedState.reservationRequests || []).some(function (req) {
-          return req &&
-            req.status === "pending" &&
-            req.masterId === masterId &&
-            req.sublotId === sublotId &&
-            String(req.dateText || "").trim() === clean;
+          if (!req || req.status !== "pending") return false;
+          if (req.masterId !== masterId || req.sublotId !== sublotId) return false;
+          var existing = parseReservationRange(req.dateText);
+          return rangesOverlap(cand.start, cand.end, existing.start, existing.end);
         });
       }
 
       function formatDisplayDateFr(isoDate) {
         if (!isoDate) return "";
-        var parts = String(isoDate).split("-");
-        if (parts.length === 3) {
+        var raw = String(isoDate).trim();
+        var matches = raw.match(/\d{4}-\d{2}-\d{2}/g);
+        if (matches && matches.length >= 2) {
+          return "du " + formatDisplayDateFr(matches[0]) + " au " + formatDisplayDateFr(matches[1]);
+        }
+        var parts = raw.split("-");
+        if (parts.length === 3 && parts[0].length === 4) {
           return parts[2] + "/" + parts[1] + "/" + parts[0];
         }
-        return String(isoDate);
+        return raw;
       }
 
       async function triggerEmailNotification(payload) {
@@ -3371,8 +3473,16 @@
           '  <input type="text" id="res-req-by" required value="' + escapeHtml(defaultAuthor) + '" placeholder="Grade et nom" />' +
           "  <label>Adresse e-mail de suivi</label>" +
           '  <input type="email" id="res-req-email" required value="' + escapeHtml(defaultEmail) + '" placeholder="prenom.nom@exemple.fr" />' +
-          "  <label>Date souhaitée</label>" +
-          '  <input type="date" id="res-req-date" min="' + escapeHtml(todayIso) + '" required style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:8px;" />' +
+          '  <div class="grid-2">' +
+          '    <div>' +
+          '      <label for="res-req-date">Date de début (du)</label>' +
+          '      <input type="date" id="res-req-date" min="' + escapeHtml(todayIso) + '" required style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:8px;" />' +
+          '    </div>' +
+          '    <div>' +
+          '      <label for="res-req-date-end">Date de fin (au — optionnel si 1 jour)</label>' +
+          '      <input type="date" id="res-req-date-end" min="' + escapeHtml(todayIso) + '" style="width:100%;background:var(--bg-input);border:1px solid var(--border-light);color:var(--text);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;font-family:inherit;margin-bottom:8px;" />' +
+          '    </div>' +
+          '  </div>' +
           '  <div id="res-req-date-error" class="alert-box hidden" style="margin-bottom:10px;"></div>' +
           "  <label>Précision / Session (optionnel)</label>" +
           '  <input type="text" id="res-req-notes" placeholder="Ex: Session PSC salle APL" />' +
@@ -4017,11 +4127,14 @@
             var sTarget = mTarget && (mTarget.sublots || []).find(function (s) { return s.id === reqObj.sublotId; });
             if (sTarget) {
               if (!Array.isArray(sTarget.confirmedReservations)) sTarget.confirmedReservations = [];
+              var reqRng = parseReservationRange(reqObj.dateText);
               var conflictCres = getActiveConfirmedReservations(sTarget).find(function (c) {
-                return c.requestId !== reqObj.id && String(c.dateText).trim() === String(reqObj.dateText).trim();
+                if (c.requestId === reqObj.id) return false;
+                var cRng = parseReservationRange(c.dateText);
+                return rangesOverlap(reqRng.start, reqRng.end, cRng.start, cRng.end);
               });
               if (conflictCres) {
-                showToast("Conflit : déjà réservé le " + formatDisplayDateFr(reqObj.dateText) + " par " + (conflictCres.reservedBy || "un formateur"));
+                showToast("Conflit : déjà réservé (" + formatDisplayDateFr(reqObj.dateText) + ") par " + (conflictCres.reservedBy || "un formateur"));
                 return;
               }
               var existsCres = sTarget.confirmedReservations.some(function (c) { return c.requestId === reqObj.id; });
@@ -5021,22 +5134,32 @@
           return;
         }
 
-        if (e.target && e.target.id === "res-req-date") {
+        if (e.target && (e.target.id === "res-req-date" || e.target.id === "res-req-date-end")) {
           var rForm = document.getElementById("reserve-request-form");
           var rErr = document.getElementById("res-req-date-error");
           var rBtn = document.getElementById("res-req-submit-btn");
-          if (rForm && rErr) {
+          var startInp = document.getElementById("res-req-date");
+          var endInp = document.getElementById("res-req-date-end");
+          if (rForm && rErr && startInp) {
             var mChkId = rForm.getAttribute("data-master-id");
             var sChkId = rForm.getAttribute("data-sublot-id");
             var mChkObj = sharedState.masterLots.find(function (m) { return m.id === mChkId; });
             var sChkObj = mChkObj && (mChkObj.sublots || []).find(function (s) { return s.id === sChkId; });
-            var valDate = e.target.value;
-            if (sChkObj && isSublotBookedOnDate(sChkObj, valDate)) {
-              rErr.textContent = "Ce sous-lot est déjà réservé le " + formatDisplayDateFr(valDate) + ". Choisissez une autre date ou un autre lot.";
+            var startVal = startInp.value;
+            var endVal = (endInp && endInp.value) ? endInp.value : startVal;
+            if (endInp && startVal) {
+              endInp.min = startVal;
+            }
+            if (startVal && endVal && endVal < startVal) {
+              rErr.textContent = "La date de fin doit être supérieure ou égale à la date de début.";
               rErr.classList.remove("hidden");
               if (rBtn) rBtn.disabled = true;
-            } else if (hasPendingRequestOnDate(mChkId, sChkId, valDate)) {
-              rErr.textContent = "Une demande de réservation est déjà en attente pour ce sous-lot le " + formatDisplayDateFr(valDate) + ".";
+            } else if (sChkObj && startVal && isSublotBookedOnDate(sChkObj, startVal, endVal)) {
+              rErr.textContent = "Ce sous-lot est déjà réservé sur la période (" + formatDisplayDateFr(formatReservationRangeIso(startVal, endVal)) + "). Choisissez d'autres dates ou un autre lot.";
+              rErr.classList.remove("hidden");
+              if (rBtn) rBtn.disabled = true;
+            } else if (startVal && hasPendingRequestOnDate(mChkId, sChkId, startVal, endVal)) {
+              rErr.textContent = "Une demande de réservation est déjà en attente pour ce sous-lot sur la période (" + formatDisplayDateFr(formatReservationRangeIso(startVal, endVal)) + ").";
               rErr.classList.remove("hidden");
               if (rBtn) rBtn.disabled = true;
             } else {
@@ -5385,22 +5508,36 @@
           var sReqObj = mReqObj && (mReqObj.sublots || []).find(function (s) { return s.id === sReqId; });
           var reqBy = document.getElementById("res-req-by").value.trim();
           var reqEmail = document.getElementById("res-req-email").value.trim().toLowerCase();
-          var reqDate = document.getElementById("res-req-date").value.trim();
+          var reqStartDate = document.getElementById("res-req-date").value.trim();
+          var reqEndInp = document.getElementById("res-req-date-end");
+          var reqEndDate = (reqEndInp && reqEndInp.value.trim()) ? reqEndInp.value.trim() : reqStartDate;
           var reqNotes = document.getElementById("res-req-notes").value.trim();
           var lotLabelReq = (mReqObj ? mReqObj.name : "") + (sReqObj ? " — " + sReqObj.name : "");
 
-          if (sReqObj && isSublotBookedOnDate(sReqObj, reqDate)) {
+          if (!reqStartDate) return;
+          if (reqEndDate < reqStartDate) {
+            var errBoxRange = document.getElementById("res-req-date-error");
+            if (errBoxRange) {
+              errBoxRange.textContent = "La date de fin doit être supérieure ou égale à la date de début.";
+              errBoxRange.classList.remove("hidden");
+            }
+            return;
+          }
+
+          var reqDate = formatReservationRangeIso(reqStartDate, reqEndDate);
+
+          if (sReqObj && isSublotBookedOnDate(sReqObj, reqStartDate, reqEndDate)) {
             var errBoxSubmit = document.getElementById("res-req-date-error");
             if (errBoxSubmit) {
-              errBoxSubmit.textContent = "Ce sous-lot est déjà réservé le " + formatDisplayDateFr(reqDate) + ". Vous pouvez toutefois réserver un autre lot à cette même date.";
+              errBoxSubmit.textContent = "Ce sous-lot est déjà réservé sur cette période (" + formatDisplayDateFr(reqDate) + "). Vous pouvez toutefois réserver un autre lot.";
               errBoxSubmit.classList.remove("hidden");
             }
             return;
           }
-          if (hasPendingRequestOnDate(mReqId, sReqId, reqDate)) {
+          if (hasPendingRequestOnDate(mReqId, sReqId, reqStartDate, reqEndDate)) {
             var errBoxPending = document.getElementById("res-req-date-error");
             if (errBoxPending) {
-              errBoxPending.textContent = "Une demande est déjà en attente sur ce sous-lot pour le " + formatDisplayDateFr(reqDate) + ".";
+              errBoxPending.textContent = "Une demande est déjà en attente sur ce sous-lot pour la période (" + formatDisplayDateFr(reqDate) + ").";
               errBoxPending.classList.remove("hidden");
             }
             return;
