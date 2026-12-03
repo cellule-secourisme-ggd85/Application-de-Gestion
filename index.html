@@ -3558,9 +3558,9 @@
           '  <textarea id="sc-context" required>' + escapeHtml(sc ? sc.context : "") + "</textarea>" +
           "  <label>Matériel à prévoir</label>" +
           '  <textarea id="sc-equipment" placeholder="Ex: Mannequin QCPR, DAE formation, garrot tourniquet, couverture de survie...">' + escapeHtml(sc && sc.equipment ? sc.equipment : "") + "</textarea>" +
-          "  <label style=\"color:#93C5FD;\">Consignes plastrons — Victime</label>" +
+          '  <label style="color:#93C5FD;">Consignes plastrons — Victime</label>' +
           '  <textarea id="sc-plastron-victim" placeholder="Ex: Attitude, position, symptômes, réactions de la victime...">' + escapeHtml(pPartsModal.victim) + "</textarea>" +
-          "  <label style=\"color:#93C5FD;\">Consignes plastrons — Témoin</label>" +
+          '  <label style="color:#93C5FD;">Consignes plastrons — Témoin</label>' +
           '  <textarea id="sc-plastron-witness" placeholder="Ex: Ce que sait ou fait le témoin, rôle lors de l\'alerte...">' + escapeHtml(pPartsModal.witness) + "</textarea>" +
           '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
           '    <label style="margin:0;">Top Chrono associés à ce scénario</label>' +
@@ -4495,6 +4495,7 @@
           renderApp();
           showToast(localState.draftMesList.length + " équipe(s) préparée(s) — ajustez avant lancement");
           return;
+        }
 
         if (action === "add-manual-draft-mes") {
           if (!Array.isArray(localState.draftMesList)) localState.draftMesList = [];
