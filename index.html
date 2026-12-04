@@ -1294,43 +1294,43 @@
           scenarios: [
             {
               id: "sc-psc-1",
-              title: "Exemple : Arrêt cardiaque & alerte avec DAE sur voie publique",
+              title: "Arrêt cardiaque & alerte avec DAE sur voie publique",
               course: "PSC",
               formats: ["Solo"],
               allowedGroupSizes: [1],
               context: "Passant effondré devant un commerce. Témoin à proximité et DAE signalé à 50 mètres.",
               equipment: "Mannequin adulte QCPR, DAE de formation.",
               plastronNotes: "Victime : allongée immobile, ne répond pas et ne respire pas. Témoin : paniqué au début, peut appeler les secours et aller chercher le DAE sur consigne claire.",
-              targetMinutes: "10",
+              targetMinutes: "6",
               topChronoIds: ["ks2", "ks3", "ks5", "ks6"]
             },
             {
               id: "sc-pse-1",
-              title: "Exemple : Détresse circulatoire hémorragique & bilan d'équipe",
+              title: "Détresse circulatoire hémorragique & bilan d'équipe",
               course: "PSE",
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Victime blessée lors d'une chute avec saignement abondant, pâleur et sueurs.",
               equipment: "Lot PSE de formation.",
               plastronNotes: "Victime : consciente mais ralentie, froide, saignement actif. Témoin : décrit brièvement l'événement et signale l'heure de début.",
-              targetMinutes: "15",
-              topChronoIds: ["ks4", "ks2", "ks8"]
+              targetMinutes: "10",
+              topChronoIds: ["ks4", "ks2", "ks3", "ks8"]
             },
             {
               id: "sc-stgn1-1",
-              title: "Exemple : Situation NOVI — Triage rapide, garrot & PLS",
+              title: "Plaie hémorragique haute (racine de membre) — Garrot & mise à l'abri",
               course: "STGN1",
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
-              context: "Lors d'un évènement privé dans une salle des fêtes, un voisin, excédé, s'en est pris aux convives avec une batte et un couteau. L'auteur est repartit à son domicile en menaçant de revenir avec une arme. Il s'agit d'un fils de chasseur.",
-              equipment: "2 mannequins, 1 TIS/PAX, faux sang, fausses plaies.",
-              plastronNotes: "Victime 1 : hémorragie grave consciente. Victime 2 : inconsciente avec respiration présente. Victime 3 : consciente avec membre traumatisé, Victime 4 : indemne, prostrée. Témoin : donne la localisation exacte et l'état des axes.",
-              targetMinutes: "5",
-              topChronoIds: ["ks1", "ks12"]
+              context: "Intervention en zone à risque levé : personnel blessé à la cuisse avec hémorragie artérielle sévère.",
+              equipment: "1 TIS/PAX, fausse plaie et faux sang.",
+              plastronNotes: "Victime : très algique, saignement actif simulé, nécessite un maintien de la pression / surveillance étroite. Témoin : collègue présent, aide à la mise à l'abri ou à l'alerte.",
+              targetMinutes: "7",
+              topChronoIds: ["ks1", "ks11", "ks4", "ks2", "ks3", "ks8"]
             },
           ],
           keySteps: [
-            { id: "ks1", label: "Sécurisation" },
+            { id: "ks1", label: "Sécurisation zone" },
             { id: "ks2", label: "Bilan conscience / respi" },
             { id: "ks3", label: "Alerte passée" },
             { id: "ks4", label: "Garrot / Compression" },
@@ -1344,6 +1344,10 @@
             { id: "ks12", label: "Triage / Priorisation victimes" },
             { id: "ks13", label: "Lutte hypothermie / Immobilisation" }
           ],
+          activeMesList: [],
+          selectedMesId: null,
+          mesHistory: []
+        };
       }
 
       /* =====================================================================
@@ -5721,4 +5725,4 @@
     })();
   </script>
 </body>
-</html>
+  </html>
