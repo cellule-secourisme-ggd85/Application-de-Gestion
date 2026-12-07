@@ -10,7 +10,7 @@
   <title>Cellule Secourisme GGD85 — Aide au Formateur</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="logo-cellule-sec-ggd85.png" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="logo-cellule-sec-ggd85.png" />
-  <link id="dynamic-manifest" rel="manifest" />
+  <link id="dynamic-manifest" rel="manifest" href="manifest.json" />
   <style>
     :root {
       --bg-app: #090D16;
@@ -2165,26 +2165,28 @@
           if (fav) fav.href = absLogoUrl;
           if (apple) apple.href = absLogoUrl;
 
-          function applyManifest(icon192, icon512, mimeType) {
-            var manifest = {
-              name: "Cellule Secourisme GGD85",
-              short_name: "Secourisme 85",
-              start_url: "./",
-              display: "standalone",
-              background_color: "#090D16",
-              theme_color: "#0B1E3D",
-              icons: [
-                { src: icon192, sizes: "192x192", type: mimeType },
-                { src: icon512, sizes: "512x512", type: mimeType }
-              ]
-            };
-            var mEl = document.getElementById("dynamic-manifest");
-            if (mEl) {
-              mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+          var mEl = document.getElementById("dynamic-manifest");
+          if (mEl) {
+            var isHttp = window.location.protocol === "https:" || window.location.protocol === "http:";
+            if (isHttp) {
+              mEl.href = new URL("manifest.json", window.location.href).href;
+            } else {
+              var fallbackManifest = {
+                name: "Cellule Secourisme GGD85",
+                short_name: "Secourisme 85",
+                start_url: "./",
+                scope: "./",
+                display: "standalone",
+                background_color: "#090D16",
+                theme_color: "#0B1E3D",
+                icons: [
+                  { src: absLogoUrl, sizes: "192x192", type: "image/png", purpose: "any" },
+                  { src: absLogoUrl, sizes: "512x512", type: "image/png", purpose: "any" }
+                ]
+              };
+              mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(fallbackManifest));
             }
           }
-
-          applyManifest(absLogoUrl, absLogoUrl, "image/png");
 
           var probeImg = new Image();
           probeImg.crossOrigin = "anonymous";
@@ -2194,7 +2196,6 @@
               var png512 = renderSquaredIconDataUrl(probeImg, 512);
               if (fav) fav.href = png192;
               if (apple) apple.href = png512;
-              applyManifest(png192, png512, "image/png");
             } catch (e2) {}
           };
           probeImg.src = absLogoUrl;
