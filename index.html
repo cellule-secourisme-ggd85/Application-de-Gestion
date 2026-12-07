@@ -1243,18 +1243,18 @@
             {
               id: "site-ggd85",
               name: "GGD85 (La Roche-sur-Yon)",
-              keys: "Récupération des clés au poste / accueil GGD85",
+              keys: "Récupération des clés au secrétariat du GGD85",
               location: "Salle APL — Zone familles",
               storage: "Stockage matériel : WC de gauche",
-              notes: "Vérifier l'accès portillon auprès du poste avant le début de la session."
+              notes: "Restitution des clés au secrétariat du GGD85, ou à défaut, au CORG"
             },
             {
               id: "site-egm-lucon",
               name: "EGM Luçon",
-              keys: "Clés auprès du planton / cadre de permanence EGM",
+              keys: "Se présenter au secrétariat de l'EGM (1er étage)",
               location: "Salle d'instruction RDC gauche du bâtiment EGM ou cercle mixte",
               storage: "Stockage dans la pièce située au fond de la salle d'instruction",
-              notes: "Prévoir installation tables/chaises la veille si session STGN1."
+              notes: " "
             },
             {
               id: "site-cie-lso",
@@ -1262,15 +1262,23 @@
               keys: "Accueil Compagnie LSO",
               location: "Salle de réunion — Étage bâtiment BR / PSIG",
               storage: "Stockage matériel directement dans la salle",
-              notes: "Stationnement véhicule cellule dans la cour intérieure."
+              notes: " "
             },
             {
               id: "site-sjdm",
               name: "SJDM (Saint-Jean-de-Monts)",
-              keys: "Consignes d'ouverture communiquées par le référent local",
+              keys: "Consignes d'ouverture communiquées par unité locale — CF message Rachel",
               location: "Serres municipales — Salle de réunion bâtiment au fond à droite",
               storage: "Stockage matériel dans les sanitaires",
-              notes: "Penser à vérifier la fermeture des accès en fin de journée."
+              notes: "Attention à l'alarme — Penser à vérifier la fermeture des accès en fin de journée."
+            }
+            {
+              id: "site-ggd85",
+              name: "Local secourisme",
+              keys: "Boite à clé 09741",
+              location: "1er étage du GGD85 — niveau CORG/BR",
+              storage: "Stockage matériel de formation et réserve de consommables. ",
+              notes: " "
             }
           ]
         };
@@ -1296,25 +1304,13 @@
               id: "sc-psc-1",
               title: "Arrêt cardiaque & alerte avec DAE sur voie publique",
               course: "PSC",
-              formats: ["Solo", "Binôme"],
-              allowedGroupSizes: [1, 2],
+              formats: ["Solo"],
+              allowedGroupSizes: [1],
               context: "Passant effondré devant un commerce. Témoin à proximité et DAE signalé à 50 mètres.",
-              equipment: "Mannequin adulte QCPR, DAE de formation + électrodes, tapis de sol, lingettes désinfectantes.",
+              equipment: "Mannequin adulte, DAE de formation.",
               plastronNotes: "Victime : allongée immobile, ne répond pas et ne respire pas. Témoin : paniqué au début, peut appeler les secours et aller chercher le DAE sur consigne claire.",
               targetMinutes: "6",
-              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
-            },
-            {
-              id: "sc-psc-2",
-              title: "Hémorragie externe importante à l'avant-bras",
-              course: "PSC",
-              formats: ["Solo", "Binôme"],
-              allowedGroupSizes: [1, 2],
-              context: "Saignement abondant et continu à l'avant-bras suite à un bris de verre en atelier.",
-              equipment: "Mannequin ou plastron avec plaie hémorragique, compresses stériles / pansement compressif, gants à usage unique, couverture de survie.",
-              plastronNotes: "Victime : assise ou allongée, consciente, anxieuse, saignement actif non stoppé spontanément. Témoin : présent à proximité, peut aider à l'alerte.",
-              targetMinutes: "5",
-              topChronoIds: ["ks1", "ks4", "ks3", "ks8"]
+              topChronoIds: ["ks2", "ks3", "ks5", "ks6"]
             },
             {
               id: "sc-pse-1",
@@ -1323,22 +1319,10 @@
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Victime blessée lors d'une chute avec saignement abondant, pâleur et sueurs.",
-              equipment: "Lot PSE (garrot tourniquet, pansement compressif, insufflateur / barrière, couverture de survie, fiche bilan).",
+              equipment: "Lot PSE, fausse plaie, faux sang.",
               plastronNotes: "Victime : consciente mais ralentie, froide, saignement actif. Témoin : décrit brièvement l'événement et signale l'heure de début.",
-              targetMinutes: "8",
-              topChronoIds: ["ks1", "ks4", "ks2", "ks3", "ks8"]
-            },
-            {
-              id: "sc-pse-2",
-              title: "Arrêt cardio-respiratoire pris en charge en équipe",
-              course: "PSE",
-              formats: ["Binôme", "Trinôme"],
-              allowedGroupSizes: [2, 3],
-              context: "Malaise brutal d'un usager dans un espace public ; victime inconsciente ne respirant pas.",
-              equipment: "Mannequin adulte QCPR, DAE opérationnel, matériel d'insufflation / barrière, tapis de sol.",
-              plastronNotes: "Victime : immobile, inconsciente, absence de ventilation normale. Témoin : indique que la victime s'est effondrée il y a moins de 3 minutes.",
-              targetMinutes: "8",
-              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
+              targetMinutes: "10",
+              topChronoIds: ["ks4", "ks2", "ks3", "ks8"]
             },
             {
               id: "sc-stgn1-1",
@@ -1347,47 +1331,11 @@
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Intervention en zone à risque levé : personnel blessé à la cuisse avec hémorragie artérielle sévère.",
-              equipment: "Garrots tourniquets entraînement, pansement compressif type CHUT, plaie de simulation, couverture de survie, ciseaux.",
+              equipment: "1 TIS/PAX, faux sang, fausse plaie, arme factice. ",
               plastronNotes: "Victime : très algique, saignement actif simulé, nécessite un maintien de la pression / surveillance étroite. Témoin : collègue présent, aide à la mise à l'abri ou à l'alerte.",
-              targetMinutes: "7",
+              targetMinutes: "6",
               topChronoIds: ["ks1", "ks11", "ks4", "ks2", "ks3", "ks8"]
             },
-            {
-              id: "sc-stgn1-2",
-              title: "Blessé multiple — Triage rapide, garrot & PLS",
-              course: "STGN1",
-              formats: ["Binôme", "Trinôme"],
-              allowedGroupSizes: [2, 3],
-              context: "Accident sur voie de circulation impliquant deux victimes : une hémorragie grave et une perte de connaissance ventilant.",
-              equipment: "2 mannequins / plastrons, garrot tourniquet, pansement compressif, couvertures de survie, balisage / gilets HV.",
-              plastronNotes: "Victime 1 : hémorragie grave consciente. Victime 2 : inconsciente avec respiration présente. Témoin : donne la localisation exacte et l'état des axes.",
-              targetMinutes: "9",
-              topChronoIds: ["ks1", "ks12", "ks4", "ks7", "ks3", "ks8"]
-            },
-            {
-              id: "sc-sst-1",
-              title: "Brûlure thermique en milieu professionnel",
-              course: "SST",
-              formats: ["Solo", "Binôme"],
-              allowedGroupSizes: [1, 2],
-              context: "Projection de liquide chaud sur l'avant-bras d'un salarié à proximité d'un point d'eau.",
-              equipment: "Point d'eau / arrosage simulé, pansement stérile non adhérent, fiche d'alerte / registre SST.",
-              plastronNotes: "Victime : consciente, se plaint d'une vive douleur brûlante à l'avant-bras. Témoin : collègue présent au poste voisin.",
-              targetMinutes: "6",
-              topChronoIds: ["ks1", "ks10", "ks3", "ks8"]
-            },
-            {
-              id: "sc-sst-2",
-              title: "Étouffement total sur le lieu de travail",
-              course: "SST",
-              formats: ["Solo", "Binôme"],
-              allowedGroupSizes: [1, 2],
-              context: "Salarié en pause qui se lève brusquement, incapable de parler, respirer ou tousser.",
-              equipment: "Tapis de sol, mannequin / plastron adapté, consigne de secours.",
-              plastronNotes: "Victime : debout, mains autour du cou, visage congestionné, ne peut émettre aucun son. Témoin : collègue présent, alerte les secours si la situation s'aggrave.",
-              targetMinutes: "5",
-              topChronoIds: ["ks1", "ks9", "ks3", "ks8"]
-            }
           ],
           keySteps: [
             { id: "ks1", label: "Sécurisation zone" },
@@ -1395,7 +1343,7 @@
             { id: "ks3", label: "Alerte passée" },
             { id: "ks4", label: "Garrot / Compression" },
             { id: "ks5", label: "Début RCP" },
-            { id: "ks6", label: "Pose DAE / Choc" },
+            { id: "ks6", label: "Pose DAE" },
             { id: "ks7", label: "Mise en PLS" },
             { id: "ks8", label: "Surveillance & couverture" },
             { id: "ks9", label: "Désobstruction / Claques / Compressions" },
