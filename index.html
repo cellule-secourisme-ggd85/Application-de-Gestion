@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Secourisme GGD85" />
   <title>Cellule Secourisme GGD85 — Aide au Formateur</title>
-  <link id="dynamic-favicon" rel="icon" type="image/png" />
-  <link id="dynamic-apple-icon" rel="apple-touch-icon" />
+  <link id="dynamic-favicon" rel="icon" type="image/jpeg" href="logo_cellule_sec_ggd85.jpg" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="logo_cellule_sec_ggd85.jpg" />
   <link id="dynamic-manifest" rel="manifest" />
   <style>
     :root {
@@ -1296,13 +1296,25 @@
               id: "sc-psc-1",
               title: "Arrêt cardiaque & alerte avec DAE sur voie publique",
               course: "PSC",
-              formats: ["Solo"],
-              allowedGroupSizes: [1],
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
               context: "Passant effondré devant un commerce. Témoin à proximité et DAE signalé à 50 mètres.",
-              equipment: "Mannequin adulte QCPR, DAE de formation.",
+              equipment: "Mannequin adulte QCPR, DAE de formation + électrodes, tapis de sol, lingettes désinfectantes.",
               plastronNotes: "Victime : allongée immobile, ne répond pas et ne respire pas. Témoin : paniqué au début, peut appeler les secours et aller chercher le DAE sur consigne claire.",
               targetMinutes: "6",
-              topChronoIds: ["ks2", "ks3", "ks5", "ks6"]
+              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
+            },
+            {
+              id: "sc-psc-2",
+              title: "Hémorragie externe importante à l'avant-bras",
+              course: "PSC",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Saignement abondant et continu à l'avant-bras suite à un bris de verre en atelier.",
+              equipment: "Mannequin ou plastron avec plaie hémorragique, compresses stériles / pansement compressif, gants à usage unique, couverture de survie.",
+              plastronNotes: "Victime : assise ou allongée, consciente, anxieuse, saignement actif non stoppé spontanément. Témoin : présent à proximité, peut aider à l'alerte.",
+              targetMinutes: "5",
+              topChronoIds: ["ks1", "ks4", "ks3", "ks8"]
             },
             {
               id: "sc-pse-1",
@@ -1311,10 +1323,22 @@
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Victime blessée lors d'une chute avec saignement abondant, pâleur et sueurs.",
-              equipment: "Lot PSE de formation.",
+              equipment: "Lot PSE (garrot tourniquet, pansement compressif, insufflateur / barrière, couverture de survie, fiche bilan).",
               plastronNotes: "Victime : consciente mais ralentie, froide, saignement actif. Témoin : décrit brièvement l'événement et signale l'heure de début.",
-              targetMinutes: "10",
-              topChronoIds: ["ks4", "ks2", "ks3", "ks8"]
+              targetMinutes: "8",
+              topChronoIds: ["ks1", "ks4", "ks2", "ks3", "ks8"]
+            },
+            {
+              id: "sc-pse-2",
+              title: "Arrêt cardio-respiratoire pris en charge en équipe",
+              course: "PSE",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Malaise brutal d'un usager dans un espace public ; victime inconsciente ne respirant pas.",
+              equipment: "Mannequin adulte QCPR, DAE opérationnel, matériel d'insufflation / barrière, tapis de sol.",
+              plastronNotes: "Victime : immobile, inconsciente, absence de ventilation normale. Témoin : indique que la victime s'est effondrée il y a moins de 3 minutes.",
+              targetMinutes: "8",
+              topChronoIds: ["ks1", "ks2", "ks3", "ks5", "ks6", "ks8"]
             },
             {
               id: "sc-stgn1-1",
@@ -1323,11 +1347,47 @@
               formats: ["Binôme", "Trinôme"],
               allowedGroupSizes: [2, 3],
               context: "Intervention en zone à risque levé : personnel blessé à la cuisse avec hémorragie artérielle sévère.",
-              equipment: "1 TIS/PAX, fausse plaie et faux sang.",
+              equipment: "Garrots tourniquets entraînement, pansement compressif type CHUT, plaie de simulation, couverture de survie, ciseaux.",
               plastronNotes: "Victime : très algique, saignement actif simulé, nécessite un maintien de la pression / surveillance étroite. Témoin : collègue présent, aide à la mise à l'abri ou à l'alerte.",
               targetMinutes: "7",
               topChronoIds: ["ks1", "ks11", "ks4", "ks2", "ks3", "ks8"]
             },
+            {
+              id: "sc-stgn1-2",
+              title: "Blessé multiple — Triage rapide, garrot & PLS",
+              course: "STGN1",
+              formats: ["Binôme", "Trinôme"],
+              allowedGroupSizes: [2, 3],
+              context: "Accident sur voie de circulation impliquant deux victimes : une hémorragie grave et une perte de connaissance ventilant.",
+              equipment: "2 mannequins / plastrons, garrot tourniquet, pansement compressif, couvertures de survie, balisage / gilets HV.",
+              plastronNotes: "Victime 1 : hémorragie grave consciente. Victime 2 : inconsciente avec respiration présente. Témoin : donne la localisation exacte et l'état des axes.",
+              targetMinutes: "9",
+              topChronoIds: ["ks1", "ks12", "ks4", "ks7", "ks3", "ks8"]
+            },
+            {
+              id: "sc-sst-1",
+              title: "Brûlure thermique en milieu professionnel",
+              course: "SST",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Projection de liquide chaud sur l'avant-bras d'un salarié à proximité d'un point d'eau.",
+              equipment: "Point d'eau / arrosage simulé, pansement stérile non adhérent, fiche d'alerte / registre SST.",
+              plastronNotes: "Victime : consciente, se plaint d'une vive douleur brûlante à l'avant-bras. Témoin : collègue présent au poste voisin.",
+              targetMinutes: "6",
+              topChronoIds: ["ks1", "ks10", "ks3", "ks8"]
+            },
+            {
+              id: "sc-sst-2",
+              title: "Étouffement total sur le lieu de travail",
+              course: "SST",
+              formats: ["Solo", "Binôme"],
+              allowedGroupSizes: [1, 2],
+              context: "Salarié en pause qui se lève brusquement, incapable de parler, respirer ou tousser.",
+              equipment: "Tapis de sol, mannequin / plastron adapté, consigne de secours.",
+              plastronNotes: "Victime : debout, mains autour du cou, visage congestionné, ne peut émettre aucun son. Témoin : collègue présent, alerte les secours si la situation s'aggrave.",
+              targetMinutes: "5",
+              topChronoIds: ["ks1", "ks9", "ks3", "ks8"]
+            }
           ],
           keySteps: [
             { id: "ks1", label: "Sécurisation zone" },
@@ -1335,7 +1395,7 @@
             { id: "ks3", label: "Alerte passée" },
             { id: "ks4", label: "Garrot / Compression" },
             { id: "ks5", label: "Début RCP" },
-            { id: "ks6", label: "Pose DAE" },
+            { id: "ks6", label: "Pose DAE / Choc" },
             { id: "ks7", label: "Mise en PLS" },
             { id: "ks8", label: "Surveillance & couverture" },
             { id: "ks9", label: "Désobstruction / Claques / Compressions" },
@@ -2064,51 +2124,36 @@
         }, 2800);
       }
 
+      var APP_LOGO_FILE = "logo_cellule_sec_ggd85.jpg";
+
       function getLogoMarkup() {
-        var logoSrc = (sharedState && sharedState.customLogoDataUrl) || (localState && localState.customLogoDataUrl) || "";
-        if (logoSrc) {
-          return '<img src="' + escapeHtml(logoSrc) + '" alt="Rondache GGD85" />';
-        }
-        return RONDACHE_SVG;
+        return '<img src="' + APP_LOGO_FILE + '" alt="Rondache Cellule Secourisme GGD85" />';
       }
 
       function setupPwaAssets() {
         try {
-          var svgBlob = new Blob([RONDACHE_SVG], { type: "image/svg+xml;charset=utf-8" });
-          var url = URL.createObjectURL(svgBlob);
-          var img = new Image();
-          img.onload = function () {
-            var canvas = document.createElement("canvas");
-            canvas.width = 512;
-            canvas.height = 512;
-            var ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, 512, 512);
-            var pngUrl = localState.customLogoDataUrl || canvas.toDataURL("image/png");
-            URL.revokeObjectURL(url);
+          var absLogoUrl = new URL(APP_LOGO_FILE, window.location.href).href;
+          var fav = document.getElementById("dynamic-favicon");
+          var apple = document.getElementById("dynamic-apple-icon");
+          if (fav) fav.href = absLogoUrl;
+          if (apple) apple.href = absLogoUrl;
 
-            var fav = document.getElementById("dynamic-favicon");
-            var apple = document.getElementById("dynamic-apple-icon");
-            if (fav) fav.href = pngUrl;
-            if (apple) apple.href = pngUrl;
-
-            var manifest = {
-              name: "Cellule Secourisme GGD85",
-              short_name: "Secourisme 85",
-              start_url: "./",
-              display: "standalone",
-              background_color: "#090D16",
-              theme_color: "#0B1E3D",
-              icons: [
-                { src: pngUrl, sizes: "192x192", type: "image/png" },
-                { src: pngUrl, sizes: "512x512", type: "image/png" }
-              ]
-            };
-            var mEl = document.getElementById("dynamic-manifest");
-            if (mEl) {
-              mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
-            }
+          var manifest = {
+            name: "Cellule Secourisme GGD85",
+            short_name: "Secourisme 85",
+            start_url: "./",
+            display: "standalone",
+            background_color: "#090D16",
+            theme_color: "#0B1E3D",
+            icons: [
+              { src: absLogoUrl, sizes: "192x192", type: "image/jpeg" },
+              { src: absLogoUrl, sizes: "512x512", type: "image/jpeg" }
+            ]
           };
-          img.src = url;
+          var mEl = document.getElementById("dynamic-manifest");
+          if (mEl) {
+            mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+          }
         } catch (e) {}
       }
 
@@ -3124,21 +3169,7 @@
           html += "</div>";
         }
 
-        var currentLogoUrl = (sharedState && sharedState.customLogoDataUrl) || (localState && localState.customLogoDataUrl) || "";
         html +=
-          '<div class="card">' +
-          '  <h3 style="margin:0 0 8px;font-size:16px;">Rondache de la cellule</h3>' +
-          '  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">' +
-          '    <div class="rondache-box" style="width:68px;height:68px;">' + getLogoMarkup() + "</div>" +
-          (isAdmin
-            ? '    <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-              '      <label class="btn btn-sm btn-primary" style="margin:0;cursor:pointer;">Importer une photo<input type="file" id="logo-file-input" accept="image/*" class="hidden" /></label>' +
-              (currentLogoUrl ? '<button type="button" class="btn btn-sm btn-ghost" data-action="reset-logo">Restaurer SVG officiel</button>' : "") +
-              "    </div>"
-            : '    <span class="muted">Modification réservée à l’administrateur de la cellule.</span>') +
-          "  </div>" +
-          "</div>" +
-
           '<div class="card">' +
           '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">' +
           '    <h3 style="margin:0;font-size:16px;">Mes scénarios MES (' + localState.scenarios.length + ")</h3>" +
@@ -4987,20 +5018,6 @@
           return;
         }
 
-        if (action === "reset-logo") {
-          if (!canManageUsers()) {
-            showToast("Action réservée à l'administrateur");
-            return;
-          }
-          sharedState.customLogoDataUrl = "";
-          localState.customLogoDataUrl = "";
-          scheduleSharedSync();
-          setupPwaAssets();
-          renderApp();
-          showToast("Rondache officielle restaurée");
-          return;
-        }
-
         if (action === "export-json") {
           var blob = new Blob([JSON.stringify({ shared: sharedState, local: localState }, null, 2)], { type: "application/json" });
           var a = document.createElement("a");
@@ -5011,7 +5028,7 @@
         }
 
         if (action === "reset-local-state") {
-          if (!window.confirm("Réinitialiser vos paramètres locaux (scénarios, Top Chrono, MES locales) à leur état d'origine ?\n\nAucune donnée synchronisée de la cellule (lots, réservations, alertes, sites, rondache) ne sera modifiée.")) return;
+          if (!window.confirm("Réinitialiser vos paramètres locaux (scénarios, Top Chrono, MES locales) à leur état d'origine ?\n\nAucune donnée synchronisée de la cellule (lots, réservations, alertes, sites) ne sera modifiée.")) return;
           localState = createDefaultLocalData();
           if (sharedState && sharedState.customLogoDataUrl) {
             localState.customLogoDataUrl = sharedState.customLogoDataUrl;
@@ -5118,23 +5135,6 @@
               return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) + "</option>";
             }).join("") || '<option value="">Lot général</option>';
           }
-        }
-
-        if (e.target && e.target.id === "logo-file-input" && e.target.files && e.target.files[0]) {
-          if (!canManageUsers()) {
-            showToast("Modification de la rondache réservée à l'administrateur");
-            return;
-          }
-          var reader = new FileReader();
-          reader.onload = function (ev) {
-            sharedState.customLogoDataUrl = ev.target.result;
-            localState.customLogoDataUrl = ev.target.result;
-            scheduleSharedSync();
-            setupPwaAssets();
-            renderApp();
-            showToast("Rondache personnalisée appliquée");
-          };
-          reader.readAsDataURL(e.target.files[0]);
         }
 
         if (e.target && e.target.id === "import-json-input" && e.target.files && e.target.files[0]) {
@@ -5725,4 +5725,4 @@
     })();
   </script>
 </body>
-  </html>
+</html>
