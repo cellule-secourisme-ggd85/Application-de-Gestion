@@ -1,0 +1,31 @@
+{
+  "name": "Cellule Secourisme GGD85",
+  "short_name": "Secourisme 85",
+  "description": "Aide au formateur — Gestion des lots, sites et mises en situation (GGD85)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090D16",
+  "theme_color": "#0B1E3D",
+  "icons": [
+    {
+      "src": "logo-cellule-sec-ggd85.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo-cellule-sec-ggd85.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo-cellule-sec-ggd85.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
