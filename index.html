@@ -2130,6 +2130,33 @@
         return '<img src="' + APP_LOGO_FILE + '" alt="Rondache Cellule Secourisme GGD85" />';
       }
 
+      function renderSquaredIconDataUrl(imgEl, size) {
+        var canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#18181B";
+        ctx.fillRect(0, 0, size, size);
+
+        var iw = imgEl.naturalWidth || imgEl.width || size;
+        var ih = imgEl.naturalHeight || imgEl.height || size;
+        var side = Math.min(iw, ih);
+        var sx = Math.max(0, Math.floor((iw - side) / 2));
+        var sy = Math.max(0, Math.floor((ih - side) / 2));
+        var pad = Math.round(size * 0.04);
+        var destSide = size - pad * 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, destSide / 2, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(imgEl, sx, sy, side, side, pad, pad, destSide, destSide);
+        ctx.restore();
+
+        return canvas.toDataURL("image/png");
+      }
+
       function setupPwaAssets() {
         try {
           var absLogoUrl = new URL(APP_LOGO_FILE, window.location.href).href;
@@ -2138,22 +2165,39 @@
           if (fav) fav.href = absLogoUrl;
           if (apple) apple.href = absLogoUrl;
 
-          var manifest = {
-            name: "Cellule Secourisme GGD85",
-            short_name: "Secourisme 85",
-            start_url: "./",
-            display: "standalone",
-            background_color: "#090D16",
-            theme_color: "#0B1E3D",
-            icons: [
-              { src: absLogoUrl, sizes: "192x192", type: "image/jpeg" },
-              { src: absLogoUrl, sizes: "512x512", type: "image/jpeg" }
-            ]
-          };
-          var mEl = document.getElementById("dynamic-manifest");
-          if (mEl) {
-            mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+          function applyManifest(icon192, icon512, mimeType) {
+            var manifest = {
+              name: "Cellule Secourisme GGD85",
+              short_name: "Secourisme 85",
+              start_url: "./",
+              display: "standalone",
+              background_color: "#090D16",
+              theme_color: "#0B1E3D",
+              icons: [
+                { src: icon192, sizes: "192x192", type: mimeType },
+                { src: icon512, sizes: "512x512", type: mimeType }
+              ]
+            };
+            var mEl = document.getElementById("dynamic-manifest");
+            if (mEl) {
+              mEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+            }
           }
+
+          applyManifest(absLogoUrl, absLogoUrl, "image/png");
+
+          var probeImg = new Image();
+          probeImg.crossOrigin = "anonymous";
+          probeImg.onload = function () {
+            try {
+              var png192 = renderSquaredIconDataUrl(probeImg, 192);
+              var png512 = renderSquaredIconDataUrl(probeImg, 512);
+              if (fav) fav.href = png192;
+              if (apple) apple.href = png512;
+              applyManifest(png192, png512, "image/png");
+            } catch (e2) {}
+          };
+          probeImg.src = absLogoUrl;
         } catch (e) {}
       }
 
